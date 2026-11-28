@@ -41,13 +41,13 @@ data, a new type of card or a new model is added by plugging it in.
 | Source | An external service or data stream: an email account, WhatsApp, a bank, a calendar. |
 | Connector | The process that owns one source. It holds the source's credentials, reports what is in it and carries out actions on it. |
 | Entry | One thing a source reports: a message, a reaction, a transaction, a calendar event, a document. |
-| Kind | What an entry is. The kind decides an entry's fields, the view it opens in and the actions it supports. Mail and chat are kinds; so are transaction and calendar event. |
+| Kind | What an entry is. The kind decides an entry's attributes, the view it opens in and the actions it supports. Mail and chat are kinds; so are transaction and calendar event. |
 | Thread | The source's own grouping of entries: an email thread, a chat. |
 | Handle | An address an entry is from or to: an email address, a phone number, an account id. |
 | Contact | A person or organization the user deals with, across all of its handles. |
-| Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, structured fields and a link to every entry it was built from. |
+| Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, attributes and a link to every entry it was built from. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
-| Role | A job done by a model, such as marking what an entry is, filling a card's fields or gathering entries into a card. |
+| Role | A job done by a model, such as marking what an entry is, filling a card's attributes or gathering entries into a card. |
 
 ## Requirements
 
@@ -77,9 +77,9 @@ data, a new type of card or a new model is added by plugging it in.
 
 - **One store.** Entries of every kind, contacts, cards and the user's corrections live in
   one dataset with one documented schema.
-- **Typed fields.** Each kind has its own fields (a mail message has recipients and a
-  subject, a transaction has an amount and a merchant). They can be filtered and sorted on,
-  not only searched as text.
+- **Typed attributes.** Each kind has its own attributes (a mail message has recipients and
+  a subject, a transaction has an amount and a merchant). They can be filtered and sorted
+  on, not only searched as text.
 - **Search.** One search bar finds anything. It is a fuzzy search across entries of every
   kind, attachments, contacts and cards, narrowed by filters on their attributes: source,
   kind, contact, date.
@@ -91,16 +91,16 @@ data, a new type of card or a new model is added by plugging it in.
   confirms, merges and splits.
 - **Own dates.** Something with a date of its own (a flight, a due date, an appointment) is
   found by that date, not by when the message about it arrived.
-- **Traceable.** Every derived fact (a card, a field, a mark, a merge) leads back to the
-  entries it came from and to who decided it: the user, or a model and which one.
+- **Traceable.** Every derived fact (a card, an attribute, a mark, a merge) leads back to
+  the entries it came from and to who decided it: the user, or a model and which one.
 - **Open.** The user can read the dataset with their own tools and export all of it.
 - **Sized for a lifetime.** The dataset holds decades of one person's data and stays fast at
   that size.
 
 ### Understanding
 
-- **Parsed.** Entries are read into structured fields where they carry them: a receipt's
-  total, a booking's dates, a tracking number.
+- **Parsed.** Entries are read into attributes where they carry them: a receipt's total, a
+  booking's dates, a tracking number.
 - **Gathered into cards.** Entries about the same thing are gathered into one card. A card
   draws on any source and any kind: a trip holds the airline's and the hotel's emails, the
   chat that planned it, the charges on the card and the calendar events.
@@ -110,9 +110,9 @@ data, a new type of card or a new model is added by plugging it in.
   an entry.
 - **Attention.** duplex says what is waiting on the user: a message that needs a reply, a
   bill coming due, a trip coming up.
-- **Correctable.** The user can change anything a model decided: a field, a mark, which card
-  an entry is on, whether two cards are one, whether a card should exist. A correction is
-  never overwritten by a model or by reprocessing.
+- **Correctable.** The user can change anything a model decided: an attribute, a mark,
+  which card an entry is on, whether two cards are one, whether a card should exist. A
+  correction is never overwritten by a model or by reprocessing.
 - **Re-runnable.** Understanding can be run again over stored history when a model, its
   instructions or a card type changes. A card type added today finds its cards in last
   year's entries.
@@ -193,10 +193,10 @@ the second kind is built, not before.
 - **A source of an existing kind** (another mail provider, another chat service): a
   connector and nothing else. It gets that kind's views, actions, search and understanding
   as they are.
-- **A kind** (transactions, calendar events): its fields, its view, its actions and how it
-  reads to a model. Every source of that kind is then only a connector.
-- **A card type** (a subscription, a warranty): its fields, what belongs on it and its view.
-  Stored history is searched for it.
+- **A kind** (transactions, calendar events): its attributes, its view, its actions and how
+  it reads to a model. Every source of that kind is then only a connector.
+- **A card type** (a subscription, a warranty): its attributes, what belongs on it and its
+  view. Stored history is searched for it.
 - **A model**: a configuration.
 - **One connector contract.** Connectors talk to duplex only through one documented,
   versioned contract, in any language, and share no code or storage with the rest of duplex.
