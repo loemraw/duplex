@@ -20,8 +20,10 @@ This file holds only what an agent must know and could not find in the code or i
   on its own.
 - **Plain names.** Requirements, rules, decisions and sections get short names that explain
   themselves, never codes such as `IN-4` or `R3`.
-- **Fixed terms.** Use the terms `VISION.md` defines, with the meaning it gives them. Do not
-  coin others, or umbrella terms for groups of them, in code, interface copy or
-  documentation.
+- **New terms are proposed, not slipped in.** Use the terms `VISION.md` defines, with the
+  meaning it gives them. When a new term is needed, say so outright: name it, say what it
+  means and why the existing terms do not cover it, and let the user decide. Never introduce
+  one in passing, whether in conversation, code, interface copy or documentation. An agreed
+  term is added to the table in `VISION.md`.
 - **Agent instructions live in `AGENTS.md` only.** Do not add `CLAUDE.md` files; their
   presence stops this file from loading.
