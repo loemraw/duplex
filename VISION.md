@@ -27,11 +27,15 @@ data, a new type of card or a new model is added by plugging it in.
    state is the one that counts. It does not chase the state of other apps.
 4. **Models propose, the user decides.** Understanding is a layer over the data. It can be
    wrong, corrected, run again and replaced without touching what was taken in.
-5. **Only the user acts.** Nothing is sent or changed in a source except by an explicit user
+5. **Missing is better than wrong.** When duplex is not sure, it leaves a gap and shows it as
+   a gap. Nothing already understood is rewritten unless the user asks.
+6. **Every change is recorded and can be undone.** Nothing is overwritten. The dataset keeps
+   its whole history: what changed, who changed it and when.
+7. **Only the user acts.** Nothing is sent or changed in a source except by an explicit user
    action.
-6. **No model is built in.** Any model can do a job, local or cloud, and can be swapped for
+8. **No model is built in.** Any model can do a job, local or cloud, and can be swapped for
    another. duplex keeps the numbers that say which one should.
-7. **Mine.** It runs on the user's hardware, for one user, and data leaves only by the
+9. **Mine.** It runs on the user's hardware, for one user, and data leaves only by the
    user's choice.
 
 ## Terms
@@ -48,6 +52,8 @@ data, a new type of card or a new model is added by plugging it in.
 | Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, attributes and a link to every entry it was built from. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
 | Role | A job done by a model, such as marking what an entry is, filling a card's attributes or gathering entries into a card. |
+| Version | The definition of a kind or a card type at one point in its life: the attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
+| Change | One recorded modification of the dataset: what was changed, from what to what, by whom (the user, a connector or a model) and when. |
 
 ## Requirements
 
@@ -97,6 +103,31 @@ data, a new type of card or a new model is added by plugging it in.
 - **Sized for a lifetime.** The dataset holds decades of one person's data and stays fast at
   that size.
 
+### Versions and history
+
+- **Kinds and card types have versions.** When the attributes of a kind or a card type
+  change, that is a new numbered version. Every entry and every card records the version it
+  was made under. A new model or new instructions is not a new version.
+- **A version only adds.** A new version adds attributes. It does not rename or remove
+  existing ones or change what they mean, so one query and one view cover every version.
+- **Old versions stay as they are.** An entry or card made under an older version remains
+  valid. It does not show the attributes that came later, and it says that it can be
+  upgraded.
+- **Upgrading is the user's choice.** The user upgrades one entry or card, or many at once.
+  Upgrading a card runs understanding on it again under the new version. Upgrading an entry
+  reads its original form again; what the original form does not hold stays missing.
+- **Missing is told apart from empty.** An attribute that was never looked for is distinct
+  from one that was looked for and not found. Counts and totals say how many entries or
+  cards they leave out for lacking an attribute.
+- **Every change is recorded.** Whatever changes the dataset is recorded as a change: what
+  was changed, from what to what, by whom (the user, a connector, or a model and its
+  configuration) and when.
+- **Nothing is overwritten.** A change adds to the history. The earlier state stays and can
+  be looked at, and the dataset can be seen as it stood at an earlier time.
+- **Any change can be undone.** One change, or all the changes made in one step, such as a
+  whole re-run. Undoing a model's change never discards what the user did afterwards. What
+  has left duplex cannot be undone: a sent message stays sent.
+
 ### Understanding
 
 - **Parsed.** Entries are read into attributes where they carry them: a receipt's total, a
@@ -112,10 +143,15 @@ data, a new type of card or a new model is added by plugging it in.
   bill coming due, a trip coming up.
 - **Correctable.** The user can change anything a model decided: an attribute, a mark,
   which card an entry is on, whether two cards are one, whether a card should exist. A
-  correction is never overwritten by a model or by reprocessing.
-- **Re-runnable.** Understanding can be run again over stored history when a model, its
-  instructions or a card type changes. A card type added today finds its cards in last
-  year's entries.
+  correction is never overwritten by a model, a re-run or an upgrade.
+- **Unsure means empty.** A model that is not sure leaves an attribute empty or an entry off
+  a card. It does not guess.
+- **Changes apply forward.** A new model, new instructions or a new version of a card type
+  applies to what is taken in from then on. Nothing already understood changes on its own.
+- **Re-running is the user's choice.** The user can have understanding run again over a
+  chosen part of history: one card, one card type, one source, a span of time. What it
+  would change is shown against what is there now, and the user applies all of it, part of
+  it or none.
 - **Never in the way.** Storing and showing an entry never waits on a model. When a model is
   unavailable, entries keep arriving and are understood when it returns.
 
@@ -150,8 +186,9 @@ data, a new type of card or a new model is added by plugging it in.
   other side as if it had been done in the source's own app.
 - **Organizing is duplex's own.** Read, archived, deleted, flagged and muted are states
   duplex keeps, and they hold in duplex whatever the source says. Something the user deletes
-  no longer appears anywhere in duplex. duplex does not have to carry these states back to
-  the source or follow what the user does in the source's own app.
+  no longer appears anywhere in duplex except its history, from which it can be restored.
+  duplex does not have to carry these states back to the source or follow what the user
+  does in the source's own app.
 - **Actions by kind and source.** A kind defines the actions that make sense for it. A
   source declares which of them it can carry out. The interface offers exactly those. Some
   kinds have none.
@@ -196,7 +233,7 @@ the second kind is built, not before.
 - **A kind** (transactions, calendar events): its attributes, its view, its actions and how
   it reads to a model. Every source of that kind is then only a connector.
 - **A card type** (a subscription, a warranty): its attributes, what belongs on it and its
-  view. Stored history is searched for it.
+  view. It applies from then on; the user can have stored history searched for it.
 - **A model**: a configuration.
 - **One connector contract.** Connectors talk to duplex only through one documented,
   versioned contract, in any language, and share no code or storage with the rest of duplex.
