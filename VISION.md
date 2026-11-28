@@ -29,11 +29,9 @@ data, a new type of card or a new model is added by plugging it in.
    wrong, corrected, run again and replaced without touching what was taken in.
 5. **Only the user acts.** Nothing is sent or changed in a source except by an explicit user
    action.
-6. **Growth by addition.** A source, a kind, a card type or a model is added in one place,
-   and nothing already there changes.
-7. **Measured, not assumed.** Which model does a job is decided by numbers from the user's
-   own data.
-8. **Mine.** It runs on the user's hardware, for one user, and data leaves only by the
+6. **No model is built in.** Any model can do a job, local or cloud, and can be swapped for
+   another. duplex keeps the numbers that say which one should.
+7. **Mine.** It runs on the user's hardware, for one user, and data leaves only by the
    user's choice.
 
 ## Terms
@@ -187,8 +185,10 @@ data, a new type of card or a new model is added by plugging it in.
 
 ### Extension
 
-Four things can be added. Each is added in one place, and nothing already there is edited
-to make room for it.
+Four things can be added. Two are strict: a source of an existing kind is only a connector,
+and a model is only a configuration. A kind or a card type is a contained piece of work that
+does not mean reworking what is already there. The general shape of a kind is settled when
+the second kind is built, not before.
 
 - **A source of an existing kind** (another mail provider, another chat service): a
   connector and nothing else. It gets that kind's views, actions, search and understanding
