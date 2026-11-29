@@ -66,13 +66,13 @@ type, a new card type or a new model is added by plugging it in.
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
 | Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role. |
 | Instruction addition | Extra instructions for one model on one card type or flag, to help that model where it needs it. A card type or flag can have one for each model. It never changes what an attribute or a flag means. |
-| Setup | Everything that decides how understanding is produced at one moment: the model assigned to each role with its parameters, the instruction additions, and the card types and flags as defined. |
-| Score | A measure of how well a setup's answers agree with the user's corrections, taken at one point in the history. |
+| Snapshot | The dataset as it stood at one point in time, including which model was assigned to each role, the instruction additions, and the entry types, card types and flags as defined then. |
+| Score | A measure of how well answers agree with the user's corrections, attached to the snapshot it was taken against. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive. |
 | Version | An entry type or a card type as it stood at one point in its life: the fields or attributes it had. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
-| Dataset | Everything duplex keeps: entries, contacts, cards and flags, the user's corrections, and the patches that record every change. |
+| Dataset | Everything duplex keeps: entries, contacts, cards and flags, the user's corrections, the definitions and settings that shape understanding (entry types, card types, flags, models and instruction additions), and the patches that record every change. |
 
 ## Requirements
 
@@ -172,8 +172,8 @@ type, a new card type or a new model is added by plugging it in.
   - A patch says what it changed, from what to what, by whom and when.
   - Everything one step changes is one patch.
 - Nothing is overwritten.
-  - The earlier state stays.
-  - The dataset can be seen as it stood at an earlier time.
+  - What was there before stays in the history.
+  - A snapshot shows the dataset as it stood at any earlier time.
 - History is for looking back, not for going back.
   - Any earlier state of an entry or card can be seen, with the patches that changed it.
   - A mistake is fixed with a new patch, which can put things back as they were.
@@ -319,18 +319,17 @@ type, a new card type or a new model is added by plugging it in.
   - The model can be local or cloud.
   - Each role has its own.
 - The user's corrections are the answer key.
-- A score measures a setup against the answer key.
+- A score measures answers against the answer key.
   - It says how often the answers agreed with the corrections, how long it took and what it
     cost, role by role.
-  - A score can be taken for the current setup, or for an alternative such as another model
+  - A score can be taken for things as they are, or for an alternative such as another model
     or other instruction additions.
   - Taking a score changes nothing the user sees and touches no source.
-- A score is attached to the point in the history at which it was taken.
-  - The history shows which models were assigned and what the instruction additions were at
-    that point.
-  - A score for an alternative also records what it changed from the setup at that point.
+- A score is attached to the snapshot it was taken against.
+  - The snapshot shows which models were assigned and what the instruction additions were.
+  - A score for an alternative also records what it changed from that snapshot.
 - Comparing two scores shows what a change did.
-  - Adopting an alternative is an ordinary change to the setup, made by the user.
+  - Adopting an alternative is an ordinary change, made by the user.
 - The user chooses what a model outside their network may be given.
   - The choice is by source and by entry type.
   - The default is nothing.
