@@ -60,7 +60,7 @@ test('treats a flag that does not exist as no choice', async ({ page }) => {
 
 test('says when the newest entry arrived', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.locator('footer.site-foot')).toContainText(
+	await expect(page.getByRole('contentinfo')).toContainText(
 		'The newest entry arrived at 9:42am.'
 	);
 });

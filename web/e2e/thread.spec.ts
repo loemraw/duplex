@@ -19,17 +19,16 @@ async function open(page: Page, title: string) {
 }
 
 test('opens a thread from its row', async ({ page }) => {
-	await open(page, dinner);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dinner on the Saturday?');
-	// The thread is marked read as it is shown, so its third button settles on "Mark unread".
-	await expect(page.locator('.actions').getByRole('button')).toHaveText([
+	await open(page, packing);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lisbon, who is bringing what');
+	await expect(page.getByRole('main').getByRole('button')).toHaveText([
 		'Archive',
 		'Star',
 		'Mark unread',
 		'Mute'
 	]);
-	await expect(entries(page)).toHaveCount(4);
-	for (const [i, isOpen] of [false, false, false, true].entries()) {
+	await expect(entries(page)).toHaveCount(3);
+	for (const [i, isOpen] of [false, false, true].entries()) {
 		await expect(entries(page).nth(i)).toHaveJSProperty('open', isOpen);
 	}
 });
@@ -78,7 +77,12 @@ test('stars and unstars without leaving', async ({ page }) => {
 
 test('counts a double click once', async ({ page }) => {
 	await open(page, dinner);
-	await button(page, 'Mute').dblclick();
+	await button(page, 'Mute').click();
+	await expect(button(page, 'Unmute')).toBeVisible();
+	// The second click of a double click, as a person sends it: after the button has changed,
+	// at the same place.
+	await page.mouse.down({ clickCount: 2 });
+	await page.mouse.up({ clickCount: 2 });
 	await expect(button(page, 'Unmute')).toBeVisible();
 	await expect(facts(page)).toContainText('Muted');
 	// A fixed wait, to show that nothing follows the second click.
@@ -92,23 +96,23 @@ test('keeps the keyboard on a button that was pressed', async ({ page }) => {
 	await button(page, 'Star').focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('status')).toHaveText('Starred.');
-	await expect(page.locator('button:focus')).toHaveText('Unstar');
+	await expect(button(page, 'Unstar')).toBeFocused();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('status')).toHaveText('Unstarred.');
-	await expect(page.locator('button:focus')).toHaveText('Star');
+	await expect(button(page, 'Star')).toBeFocused();
 });
 
 test('leaves entries as the reader left them', async ({ page }) => {
-	await open(page, dinner);
-	await expect(button(page, 'Mark unread')).toBeVisible();
-	await entries(page).nth(1).locator(':scope > summary').click();
-	await entries(page).nth(3).locator(':scope > summary').click();
-	for (const [i, isOpen] of [false, true, false, false].entries()) {
+	await open(page, packing);
+	await expect(button(page, 'Star')).toBeVisible();
+	await entries(page).nth(0).locator(':scope > summary').click();
+	await entries(page).nth(2).locator(':scope > summary').click();
+	for (const [i, isOpen] of [true, false, false].entries()) {
 		await expect(entries(page).nth(i)).toHaveJSProperty('open', isOpen);
 	}
 	await button(page, 'Star').click();
 	await expect(button(page, 'Unstar')).toBeVisible();
-	for (const [i, isOpen] of [false, true, false, false].entries()) {
+	for (const [i, isOpen] of [true, false, false].entries()) {
 		await expect(entries(page).nth(i)).toHaveJSProperty('open', isOpen);
 	}
 });
@@ -162,5 +166,6 @@ test('shows what an entry is understood to be', async ({ page }) => {
 	await expect(values).toContainText('From a person');
 	await expect(values).toContainText('Needs a reply');
 	await expect(values).toContainText('On card');
+	await expect(values.getByRole('link', { name: 'Trip: Lisbon, 11 to 15 December' })).toBeVisible();
 	await expect(values.getByText('Decided by small-local')).toHaveCount(3);
 });
