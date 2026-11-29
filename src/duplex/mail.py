@@ -5,6 +5,7 @@ DATASET.md says how the fields are laid out.
 
 import re
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from email import policy
 from email.message import EmailMessage
@@ -19,6 +20,9 @@ VERSION = 1
 _LONGEST = 10_000
 """The most characters a header can state and still be read: a longer one takes too long."""
 
+_LARGEST = 1_000_000
+"""The most bytes a message's headers can take and still be read."""
+
 _HEADERS_END = re.compile(rb"\r?\n\r?\n")
 _COMMENT = re.compile(r"\([^()]*\)")
 _DATE = re.compile(
@@ -26,21 +30,8 @@ _DATE = re.compile(
     r"\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[A-Za-z]+)"
 )
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
-_ZONES = {
-    "UT": 0,
-    "UTC": 0,
-    "GMT": 0,
-    "Z": 0,
-    "EST": -5,
-    "EDT": -4,
-    "CST": -6,
-    "CDT": -5,
-    "MST": -7,
-    "MDT": -6,
-    "PST": -8,
-    "PDT": -7,
-}
-"""The zone names a date can state, with the hours each is ahead of UTC."""
+_UTC_NAMES = frozenset({"UT", "UTC", "GMT", "Z"})
+"""The names by which a date can state that its zone is UTC."""
 
 
 def take_in(
@@ -73,10 +64,10 @@ def read(original: bytes) -> dict[str, Value]:
     """
     end = _HEADERS_END.search(original)
     headers = original if end is None else original[: end.end()]
-    try:
-        message = BytesParser(policy=policy.default).parsebytes(headers, headersonly=True)
-    except Exception:
-        message = EmailMessage()  # Read as a message that states nothing.
+    message = EmailMessage()  # A message that states nothing, unless its headers can be parsed.
+    if len(headers) <= _LARGEST:
+        with suppress(Exception):
+            message = BytesParser(policy=policy.default).parsebytes(headers, headersonly=True)
     return {field: _attempt(reader, message) for field, reader in _READERS.items()}
 
 
@@ -93,7 +84,7 @@ def _message_id(message: EmailMessage) -> str | None:
     if stated is None:
         return None
     bracketed = re.search(r"<([^<>]*)>", stated)
-    return (bracketed[1].strip() or None) if bracketed else stated
+    return (bracketed[1] if bracketed else stated).strip("<> ") or None
 
 
 def _sent(message: EmailMessage) -> str | None:
@@ -146,14 +137,13 @@ def _year(stated: str) -> int:
 
 
 def _offset(zone: str) -> timedelta | None:
-    """How far ahead of UTC a zone is, or None if it is not an offset or a name in _ZONES."""
+    """How far ahead of UTC a zone is, or None if it is not an offset or a name for UTC."""
     if zone[0] in "+-":
         hours, minutes = int(zone[1:3]), int(zone[3:])
         if hours > 23 or minutes > 59:
             return None
         return timedelta(hours=hours, minutes=minutes) * (-1 if zone[0] == "-" else 1)
-    ahead = _ZONES.get(zone.upper())
-    return None if ahead is None else timedelta(hours=ahead)
+    return timedelta(0) if zone.upper() in _UTC_NAMES else None
 
 
 _READERS: dict[str, Callable[[EmailMessage], Value]] = {

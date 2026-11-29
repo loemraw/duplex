@@ -82,7 +82,7 @@ def test_a_subject_is_read_as_text(headers: bytes, subject: str | None) -> None:
         (b"Sat, 28 Nov 2026 14:21:03 +0000", "2026-11-28T14:21:03.000Z"),
         (b"Sat, 28 Nov 2026 14:21:03 -0000", "2026-11-28T14:21:03.000Z"),
         (b"Sat, 28 Nov 2026 14:21:03", None),
-        (b"28 Nov 26 14:21 EST", "2026-11-28T19:21:00.000Z"),
+        (b"28 Nov 26 14:21 GMT", "2026-11-28T14:21:00.000Z"),
         (b"yesterday at noon", None),
         (b"", None),
         (b"Fri, 31 Dec 9999 23:59:59 -1200", None),
@@ -105,6 +105,19 @@ def test_a_subject_is_read_as_text(headers: bytes, subject: str | None) -> None:
         (b"Sat, 28 Nov 2026 14:21:60 +0000", None),
         (b"Sat, 28 Foo 2026 14:21:03 +0000", None),
         (b"Sat, 28 Nov 2026 14:21:03 +0000 " + b"(x)" * 4_000, None),
+        (b"Sat, 28 Nov 2026 14:21:03 UT", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 ut", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 Z", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 GMT", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 EST", None),
+        (b"Sat, 28 Nov 2026 14:21:03 EDT", None),
+        (b"Sat, 28 Nov 2026 14:21:03 CST", None),
+        (b"Sat, 28 Nov 2026 14:21:03 PDT", None),
+        (b"Sat, 28 Nov 2026 14:21:03 CET", None),
+        (b"Sat, 28 Nov 2026 14:21:03 -0330", "2026-11-28T17:51:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 +1400", "2026-11-28T00:21:03.000Z"),
+        (b"28 Nov 50 14:21 GMT", "1950-11-28T14:21:00.000Z"),
+        (b"28 Nov 49 14:21 GMT", "2049-11-28T14:21:00.000Z"),
     ],
 )
 def test_the_time_a_message_was_sent_is_read_in_utc(date: bytes, sent: str | None) -> None:
@@ -129,7 +142,11 @@ def test_a_message_without_a_date_has_no_sent_time() -> None:
         (b"<abc@def@example.com>", "abc@def@example.com"),
         (b"<a b@example.com>", "a b@example.com"),
         (b"<abc,def@example.com>", "abc,def@example.com"),
-        (b"<abc@example.com", "<abc@example.com"),
+        (b"<abc@example.com", "abc@example.com"),
+        (b"abc@example.com>", "abc@example.com"),
+        (b"<  abc@example.com  >", "abc@example.com"),
+        (b"<abc@\r\n example.com>", "abc@ example.com"),
+        (b"<", None),
         (b"abc   ", "abc"),
         (b"<a@b.example> (see <c@d.example>)", "a@b.example"),
         (b"<caf\xe9@example.com>", "caf\ufffd@example.com"),
@@ -149,6 +166,21 @@ def test_a_message_that_states_nothing_has_no_fields(original: bytes) -> None:
     assert mail.read(original) == NOTHING
 
 
+def test_the_first_of_two_headers_of_one_name_is_read() -> None:
+    twice = (
+        b"Date: Sat, 28 Nov 2026 14:21:03 +0000\r\n"
+        b"Date: Sun, 29 Nov 2026 14:21:03 +0000\r\n"
+        b"Message-ID: <first@example.com>\r\n"
+        b"Message-ID: <second@example.com>\r\n"
+        b"\r\n"
+    )
+    assert mail.read(twice) == {
+        "message_id": "first@example.com",
+        "sent": "2026-11-28T14:21:03.000Z",
+        "subject": None,
+    }
+
+
 def test_only_the_headers_of_a_message_are_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
     parsed: list[int] = []
     parsebytes = BytesParser.parsebytes
@@ -161,6 +193,13 @@ def test_only_the_headers_of_a_message_are_parsed(monkeypatch: pytest.MonkeyPatc
     headers = MESSAGE[: MESSAGE.index(b"\r\n\r\n") + 4]
     assert mail.read(MESSAGE + b"x" * 1_000_000)["subject"] == "Your flight to Lisbon"
     assert parsed == [len(headers)]
+
+
+def test_headers_that_take_more_than_a_million_bytes_are_left_unread() -> None:
+    headers = MESSAGE[: MESSAGE.index(b"\r\n\r\n")]
+    padding = b"\r\nX-Padding: " + b"x" * 990_000
+    assert mail.read(headers + padding + b"\r\n\r\nhello")["subject"] == "Your flight to Lisbon"
+    assert mail.read(headers + padding + padding + b"\r\n\r\nhello") == NOTHING
 
 
 def test_a_message_with_bare_line_feeds_is_read() -> None:

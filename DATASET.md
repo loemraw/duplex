@@ -72,7 +72,7 @@ Every table other than `patch` keeps its history in the same way.
   - A field is empty when the message does not state it, or states it in a way duplex cannot
     read.
 - `sent` is the time the message itself states.
-  - It is read from a date that gives its zone as an offset or by a well-known name.
+  - It is read from a date that gives its zone as hours and minutes from UTC, or names UTC.
   - When the entry was taken in is its patch's time.
 
 ## Files
