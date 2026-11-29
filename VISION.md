@@ -32,9 +32,10 @@ data, a new type of card or a new model is added by plugging it in.
 5. Missing is better than wrong.
    - When duplex is not sure, it leaves a gap and shows it as a gap.
    - Nothing already understood is rewritten unless the user asks.
-6. Every change is recorded and can be undone.
+6. Every change is recorded.
    - Nothing is overwritten.
    - The dataset keeps what changed, who changed it and when.
+   - A mistake is fixed going forward, with a new change.
 7. Only the user acts.
    - Nothing is sent or changed in a source except by an explicit user action.
 8. No model is built in.
@@ -149,6 +150,8 @@ data, a new type of card or a new model is added by plugging it in.
   - The user upgrades one entry or one card at a time.
 - An upgraded card understands the entries it already holds under the newest version.
   - It does not look for more entries.
+  - The result is a patch shown against what is there now, which the user applies or
+    discards.
 - An upgraded entry has its original form read again by code.
   - What the original form does not hold stays missing.
   - The upgrade fills the new fields and leaves the existing ones as they were.
@@ -166,9 +169,9 @@ data, a new type of card or a new model is added by plugging it in.
 - Nothing is overwritten.
   - The earlier state stays.
   - The dataset can be seen as it stood at an earlier time.
-- Any patch can be undone.
-  - Undoing a patch made by a model never discards what the user did afterwards.
-  - What has left duplex cannot be undone: a sent message stays sent.
+- History is for looking back, not for going back.
+  - Any earlier state of an entry or card can be seen, with the patches that changed it.
+  - A mistake is fixed with a new patch, not by reversing an old one.
 
 ### Understanding
 
@@ -242,8 +245,8 @@ data, a new type of card or a new model is added by plugging it in.
   - They hold in duplex whatever the source says.
   - duplex does not have to carry them back to the source or follow what the user does in
     the source's own app.
-  - Something the user deletes no longer appears anywhere in duplex except its history, from
-    which it can be restored.
+  - Something the user deletes no longer appears anywhere in duplex except its history.
+  - Bringing it back is a new change, like any other fix.
 - The interface offers exactly the actions that are possible.
   - A kind defines the actions that make sense for it.
   - A source declares which of them it can carry out.
