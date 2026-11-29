@@ -145,7 +145,7 @@ export function entryFacts(entry: ThreadEntry): Fact[] {
 	return [
 		...entry.flags.map((f): Fact => ({ kind: 'flag', name: f.name })),
 		...entry.cards.map(
-			(c): Fact => ({ kind: 'card', text: `${c.type}: ${c.title}`, href: `/cards/${c.id}` })
+			(c): Fact => ({ kind: 'link', text: `${c.type}: ${c.title}`, href: `/cards/${c.id}` })
 		)
 	];
 }

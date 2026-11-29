@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, mainView, reset, status, thread } from './demo.ts';
+import { act, card, mainView, reset, status, thread } from './demo.ts';
 import type { Organize } from './types.ts';
 
 beforeEach(reset);
@@ -489,6 +489,276 @@ describe('replying', () => {
 			expect(newest.body[0]).toBe(row.snippet);
 			expect(newest.attachments).toHaveLength(row.attachments);
 		}
+	});
+});
+
+describe('card', () => {
+	const trip = async () => (await card('trip'))!;
+	const settle = (
+		id: string,
+		kind: 'apply-patch' | 'discard-patch' = 'apply-patch',
+		cardId = 'trip',
+		patch = 'p-trip-1'
+	) => act({ id, kind, card: cardId, patch });
+	const valueOf = async (attribute: string) =>
+		(await trip()).attributes.find((a) => a.id === attribute)!;
+	const wrong = { kind: 'failed', why: 'That patch is no longer waiting.' };
+
+	it('holds every entry that lists it, newest first, as rows of the entries themselves', async () => {
+		const found = await trip();
+		expect(found.entries.map((r) => r.id)).toEqual(['e1', 'e2', 'e9', 'e10', 'e11', 'e12', 'e13']);
+		expect(found.entries.some((r) => r.cards.some((c) => c.id === 'trip'))).toBe(false);
+		expect(found.entries[0]).toMatchObject({
+			who: 'Marta Oliveira',
+			title: 'Re: Dinner on the Saturday?',
+			threadId: 't-dinner',
+			inThread: 4,
+			attachments: 1,
+			unread: true,
+			cards: []
+		});
+		expect(found.entries[4]).toMatchObject({ id: 'e11', threadId: null, entryType: 'Transaction' });
+		expect(found.entries[1].cards.map((c) => c.id)).toEqual(['flight-412']);
+		expect(found.now).toBe('2026-11-28T10:00');
+		expect(found).toMatchObject({ type: 'Trip', title: 'Lisbon, 11 to 15 December', version: 2 });
+	});
+
+	it('has the attributes the invented data defines', async () => {
+		const found = await trip();
+		const link = (id: string, threadId: string | null, title: string) => ({ id, threadId, title });
+		expect(found.attributes).toEqual([
+			{
+				id: 'destination',
+				name: 'Destination',
+				value: 'Lisbon',
+				decidedBy: 'you',
+				decidedOn: '2026-11-20T18:05',
+				replaced: { by: 'small-local', value: 'Lisboa' },
+				from: [],
+				lookedIn: null
+			},
+			{
+				id: 'starts',
+				name: 'Starts',
+				value: 'Friday 11 December 2026',
+				decidedBy: 'small-local',
+				decidedOn: null,
+				replaced: null,
+				from: [link('e12', 't-booking', 'Your booking is confirmed: Lisbon, 11 December')],
+				lookedIn: null
+			},
+			{
+				id: 'ends',
+				name: 'Ends',
+				value: 'Tuesday 15 December 2026',
+				decidedBy: 'small-local',
+				decidedOn: null,
+				replaced: null,
+				from: [link('e10', 't-hotel', 'Reservation 48213 is confirmed')],
+				lookedIn: null
+			},
+			{
+				id: 'travellers',
+				name: 'Travellers',
+				value: '3',
+				decidedBy: 'small-local',
+				decidedOn: null,
+				replaced: null,
+				from: [link('e9', 't-packing', 'Re: Lisbon, who is bringing what')],
+				lookedIn: null
+			},
+			{
+				id: 'total-cost',
+				name: 'Total cost',
+				value: '€1,032.60',
+				decidedBy: 'small-local',
+				decidedOn: null,
+				replaced: null,
+				from: [link('e11', null, 'Hotel Miradouro'), link('e13', null, 'Albatross Air')],
+				lookedIn: null
+			},
+			{
+				id: 'check-in',
+				name: 'Check-in time',
+				value: null,
+				decidedBy: 'small-local',
+				decidedOn: null,
+				replaced: null,
+				from: [],
+				lookedIn: 7
+			}
+		]);
+		expect(found.patch).toEqual({
+			id: 'p-trip-1',
+			by: 'small-local',
+			read: 7,
+			changes: [
+				{
+					attribute: 'travellers',
+					name: 'Travellers',
+					now: '3',
+					wouldBe: '4',
+					from: [link('e1', 't-dinner', 'Re: Dinner on the Saturday?')]
+				},
+				{
+					attribute: 'check-in',
+					name: 'Check-in time',
+					now: null,
+					wouldBe: '3:00pm',
+					from: [link('e10', 't-hotel', 'Reservation 48213 is confirmed')]
+				}
+			]
+		});
+	});
+
+	it('has the other cards, and a patch on none of them', async () => {
+		const expected: Record<string, [string, string, (string | null)[]]> = {
+			'flight-412': ['Flight', 'AB 412 on 11 December', ['AB 412', 'Friday 11 December 2026, 7:55am']],
+			'flight-415': ['Flight', 'AB 415 on 15 December', ['AB 415', null]],
+			bill: ['Bill', 'Fernhill Energy, due 4 December', ['€84.20', 'Friday 4 December 2026']],
+			'purchase-books': ['Purchase', 'Paperbark Books order 20931', ['20931', null]],
+			'purchase-hotel': ['Purchase', 'Hotel Miradouro reservation 48213', ['48213', '€620.00']],
+			'purchase-flights': ['Purchase', 'Albatross Air booking QK7R2M', ['QK7R2M', '€412.60']]
+		};
+		for (const [id, [type, title, values]] of Object.entries(expected)) {
+			const found = (await card(id))!;
+			expect(found, id).toMatchObject({ type, title, version: 1, patch: null });
+			expect(found.attributes.map((a) => a.value), id).toEqual(values);
+			expect(found.attributes.every((a) => a.decidedBy === 'small-local'), id).toBe(true);
+		}
+		const flight = (await card('flight-415'))!;
+		expect(flight.attributes[1]).toMatchObject({ value: null, lookedIn: flight.entries.length });
+		expect((await card('flight-412'))!.attributes[1].from.map((e) => e.id)).toEqual(['e2']);
+		expect((await card('purchase-books'))!.attributes[1]).toMatchObject({ value: null, lookedIn: 1 });
+	});
+
+	it('lists the cards that share an entry, in the order the demo defines cards', async () => {
+		expect((await trip()).shared).toEqual([
+			{ id: 'flight-412', type: 'Flight', title: 'AB 412 on 11 December', shared: 2 },
+			{ id: 'flight-415', type: 'Flight', title: 'AB 415 on 15 December', shared: 1 },
+			{ id: 'purchase-hotel', type: 'Purchase', title: 'Hotel Miradouro reservation 48213', shared: 2 },
+			{ id: 'purchase-flights', type: 'Purchase', title: 'Albatross Air booking QK7R2M', shared: 2 }
+		]);
+		expect((await card('bill'))!.shared).toEqual([]);
+	});
+
+	it('opens every card that a row or a thread entry refers to, and each holds what lists it', async () => {
+		const refs = new Set<string>();
+		const view = [...(await mainView({})).rows, ...(await mainView({ archived: true })).rows];
+		for (const r of view) for (const c of r.cards) refs.add(c.id);
+		for (const r of view) {
+			if (r.threadId === null) continue;
+			for (const e of (await thread(r.threadId))!.entries) for (const c of e.cards) refs.add(c.id);
+		}
+		expect([...refs].sort()).toEqual(
+			['bill', 'flight-412', 'flight-415', 'purchase-books', 'purchase-flights', 'purchase-hotel', 'trip']
+		);
+		for (const id of refs) {
+			const found = await card(id);
+			expect(found, id).not.toBeNull();
+			for (const held of found!.entries) {
+				const own = held.threadId
+					? (await thread(held.threadId))!.entries.find((e) => e.id === held.id)!.cards
+					: view.find((r) => r.id === held.id)!.cards;
+				expect(own.map((c) => c.id), `${id} ${held.id}`).toContain(id);
+			}
+		}
+	});
+
+	it('titles each held entry as the main view titles it', async () => {
+		const shown = (await mainView({})).rows;
+		for (const held of (await trip()).entries) {
+			const same = shown.find((r) => (held.threadId ? r.threadId === held.threadId : r.id === held.id));
+			expect(held.title, held.id).toBe(same?.title);
+		}
+	});
+
+	it('answers null for an id that is no card', async () => {
+		for (const id of ['nope', 'toString', '__proto__', 'constructor']) {
+			expect(await card(id), id).toBeNull();
+		}
+	});
+
+	it('applies the patch', async () => {
+		expect(await settle('apply-1')).toEqual({ kind: 'done' });
+		const found = await trip();
+		expect(found.patch).toBeNull();
+		expect(found.attributes.find((a) => a.id === 'travellers')).toMatchObject({
+			value: '4',
+			decidedBy: 'small-local',
+			decidedOn: null,
+			replaced: null,
+			lookedIn: null,
+			from: [{ id: 'e1', threadId: 't-dinner', title: 'Re: Dinner on the Saturday?' }]
+		});
+		expect(found.attributes.find((a) => a.id === 'check-in')).toMatchObject({
+			value: '3:00pm',
+			lookedIn: null,
+			from: [{ id: 'e10' }]
+		});
+		expect(await valueOf('destination')).toMatchObject({
+			value: 'Lisbon',
+			decidedBy: 'you',
+			decidedOn: '2026-11-20T18:05',
+			replaced: { by: 'small-local', value: 'Lisboa' }
+		});
+	});
+
+	it('discards the patch and changes nothing else', async () => {
+		const before = (await trip()).attributes;
+		expect(await settle('discard-1', 'discard-patch')).toEqual({ kind: 'done' });
+		const found = await trip();
+		expect(found.patch).toBeNull();
+		expect(found.attributes).toEqual(before);
+	});
+
+	it('applies the same action id once', async () => {
+		expect(await settle('same-1')).toEqual({ kind: 'done' });
+		expect(await settle('same-1')).toEqual({ kind: 'done' });
+		expect((await valueOf('travellers')).value).toBe('4');
+	});
+
+	it('fails for a wrong patch id and changes nothing', async () => {
+		const before = await trip();
+		expect(await settle('w1', 'apply-patch', 'trip', 'p-other')).toEqual(wrong);
+		expect(await settle('w2', 'discard-patch', 'trip', 'toString')).toEqual(wrong);
+		expect(await trip()).toEqual(before);
+	});
+
+	it('fails for a card that does not exist', async () => {
+		const before = await trip();
+		for (const id of ['nope', 'toString', '__proto__']) {
+			expect(await settle(`c-${id}`, 'apply-patch', id)).toEqual({
+				kind: 'failed',
+				why: 'There is no such card.'
+			});
+		}
+		expect(await trip()).toEqual(before);
+	});
+
+	it('fails for a second apply once the patch is gone, and for a card without a patch', async () => {
+		await settle('first');
+		const after = await trip();
+		expect(await settle('second')).toEqual(wrong);
+		expect(await trip()).toEqual(after);
+		expect(await settle('third', 'discard-patch', 'bill', 'p-trip-1')).toEqual(wrong);
+	});
+
+	it('keeps the entry it was built from after a reply', async () => {
+		await act({ id: 'card-reply', kind: 'reply', entry: 'e1', to: 'everyone', words: 'See you there.' });
+		const found = await trip();
+		expect(found.entries.map((r) => r.id)).toEqual(['e1', 'e2', 'e9', 'e10', 'e11', 'e12', 'e13']);
+		expect(found.entries[0]).toMatchObject({ who: 'Marta Oliveira', inThread: 5 });
+		expect(found.entries[0].snippet).toMatch(/^I can book the table/);
+	});
+
+	it('brings the patch back on reset', async () => {
+		await settle('gone-1');
+		reset();
+		const found = await trip();
+		expect(found.patch).not.toBeNull();
+		expect((await valueOf('travellers')).value).toBe('3');
+		expect(await settle('gone-1')).toEqual({ kind: 'done' });
 	});
 });
 

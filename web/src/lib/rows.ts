@@ -23,7 +23,7 @@ export function groupByDay(rows: EntryRow[], now: string): DayGroup[] {
 export type Fact =
 	| { kind: 'text'; text: string }
 	| { kind: 'flag'; name: string }
-	| { kind: 'card'; text: string; href: string };
+	| { kind: 'link'; text: string; href: string };
 
 /** A row's line of facts, in the order the interface writes them. */
 export function facts(row: EntryRow): Fact[] {
@@ -36,7 +36,7 @@ export function facts(row: EntryRow): Fact[] {
 	if (row.starred) list.push({ kind: 'text', text: 'Starred' });
 	if (row.muted) list.push({ kind: 'text', text: 'Muted' });
 	for (const card of row.cards) {
-		list.push({ kind: 'card', text: `${card.type}: ${card.title}`, href: `/cards/${card.id}` });
+		list.push({ kind: 'link', text: `${card.type}: ${card.title}`, href: `/cards/${card.id}` });
 	}
 	return list;
 }

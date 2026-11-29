@@ -166,14 +166,13 @@
 		said = '';
 		try {
 			const outcome = await act({ id: newId(), kind: button.kind, entries: button.entries });
-			if (outcome.kind === 'failed') {
-				failure = outcome.why;
-			} else {
-				await refreshAll();
-				said = button.done;
-			}
+			if (outcome.kind === 'done') await refreshAll();
+			// A view that is gone by now does nothing more.
+			if (gone) return;
+			if (outcome.kind === 'failed') failure = outcome.why;
+			else said = button.done;
 		} finally {
-			pressed = null;
+			if (!gone) pressed = null;
 		}
 	}
 

@@ -187,7 +187,8 @@ export type Action =
 			words: string;
 	  }
 	| { id: string; kind: 'send-again'; thread: string }
-	| { id: string; kind: 'leave'; thread: string };
+	| { id: string; kind: 'leave'; thread: string }
+	| { id: string; kind: 'apply-patch' | 'discard-patch'; card: string; patch: string };
 
 /** How an action ended. */
 export type Outcome =
@@ -206,4 +207,73 @@ export interface Status {
 	unreachableModels: { name: string; waiting: number }[];
 	/** The threads whose reply waits on the reader: not sent, or not known. */
 	undecided: { threadId: string; title: string; state: 'not-sent' | 'unsure' }[];
+}
+
+/** An entry an attribute was read from, as the interface names it. */
+export interface EntryLink {
+	id: string;
+	/** The thread it belongs to. Null for an entry that stands alone. */
+	threadId: string | null;
+	title: string;
+}
+
+/** A named value on a card. */
+export interface Attribute {
+	id: string;
+	name: string;
+	/** The value as the interface writes it. Null when it was looked for and not found. */
+	value: string | null;
+	/** Who decided it: the name of a model, or "you". */
+	decidedBy: string;
+	/** When the user decided it, as local time without a zone. Null when a model did. */
+	decidedOn: string | null;
+	/** What a model had read before the user decided otherwise, and which model. */
+	replaced: { by: string; value: string } | null;
+	/** The entries it was read from. Empty when it was not found, or when the user decided it. */
+	from: EntryLink[];
+	/** How many entries were looked in, when it was not found. Null otherwise. */
+	lookedIn: number | null;
+}
+
+/** One value a patch would change. */
+export interface PatchChange {
+	/** The attribute it changes, by id. */
+	attribute: string;
+	name: string;
+	/** What is there now. Null when nothing was found. */
+	now: string | null;
+	wouldBe: string;
+	/** The entries the new value was read from. */
+	from: EntryLink[];
+}
+
+/** A change to a card that waits for the user to apply or discard it. */
+export interface Patch {
+	id: string;
+	/** The model that proposed it. */
+	by: string;
+	/** How many entries it read. */
+	read: number;
+	changes: PatchChange[];
+}
+
+/** Another card that shares entries with this one. */
+export interface SharedCard extends CardRef {
+	/** How many entries the two share. */
+	shared: number;
+}
+
+export interface Card {
+	id: string;
+	/** The moment the view was put together, as local time without a zone. */
+	now: string;
+	/** The card type's name as the interface writes it, such as "Trip". */
+	type: string;
+	title: string;
+	version: number;
+	patch: Patch | null;
+	attributes: Attribute[];
+	/** The entries the card holds, newest first, each as a row. */
+	entries: EntryRow[];
+	shared: SharedCard[];
 }

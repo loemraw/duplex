@@ -1,15 +1,21 @@
 import type {
 	Action,
 	Attachment,
+	Attribute,
+	Card,
 	CardRef,
+	EntryLink,
 	EntryRow,
 	Flag,
 	FlagRef,
 	MainView,
 	Organize,
 	Outcome,
+	Patch,
+	PatchChange,
 	PendingReply,
 	ReplyOffer,
+	SharedCard,
 	Show,
 	Status,
 	Thread,
@@ -501,6 +507,128 @@ function offerFor(list: ThreadEntry[]): ReplyOffer | null {
 	return { entry: newest.id, one, everyone, through: 'Example Mail', from: 'sam@example.org' };
 }
 
+/** An attribute as it is kept: the entries it was read from are named by id. */
+type StoredAttribute = Omit<Attribute, 'from' | 'lookedIn'> & {
+	from: string[];
+	/** Whether it was looked for in every entry the card holds and not found. */
+	notFound: boolean;
+};
+
+/** A patch as it is kept. */
+type StoredPatch = Omit<Patch, 'read' | 'changes'> & {
+	changes: (Omit<PatchChange, 'from'> & { from: string[] })[];
+};
+
+interface StoredCard {
+	version: number;
+	patch: StoredPatch | null;
+	attributes: StoredAttribute[];
+}
+
+/** One attribute a model read from entries. */
+function readFrom(id: string, name: string, value: string, from: string[]): StoredAttribute {
+	return { id, name, value, decidedBy: DECIDER, decidedOn: null, replaced: null, from, notFound: false };
+}
+
+/** One attribute a model looked for and did not find. */
+function missing(id: string, name: string): StoredAttribute {
+	return { id, name, value: null, decidedBy: DECIDER, decidedOn: null, replaced: null, from: [], notFound: true };
+}
+
+/** Every card as the invented data defines it, by id. Looked up with get, never by key. */
+function initialCards(): Map<string, StoredCard> {
+	return new Map<string, StoredCard>([
+		[
+			'trip',
+			{
+				version: 2,
+				patch: {
+					id: 'p-trip-1',
+					by: DECIDER,
+					changes: [
+						{ attribute: 'travellers', name: 'Travellers', now: '3', wouldBe: '4', from: ['e1'] },
+						{ attribute: 'check-in', name: 'Check-in time', now: null, wouldBe: '3:00pm', from: ['e10'] }
+					]
+				},
+				attributes: [
+					{
+						id: 'destination',
+						name: 'Destination',
+						value: 'Lisbon',
+						decidedBy: 'you',
+						decidedOn: '2026-11-20T18:05',
+						replaced: { by: DECIDER, value: 'Lisboa' },
+						from: [],
+						notFound: false
+					},
+					readFrom('starts', 'Starts', 'Friday 11 December 2026', ['e12']),
+					readFrom('ends', 'Ends', 'Tuesday 15 December 2026', ['e10']),
+					readFrom('travellers', 'Travellers', '3', ['e9']),
+					readFrom('total-cost', 'Total cost', '€1,032.60', ['e11', 'e13']),
+					missing('check-in', 'Check-in time')
+				]
+			}
+		],
+		[
+			'flight-412',
+			{
+				version: 1,
+				patch: null,
+				attributes: [
+					readFrom('number', 'Flight number', 'AB 412', ['e12']),
+					readFrom('departs', 'Departs', 'Friday 11 December 2026, 7:55am', ['e2'])
+				]
+			}
+		],
+		[
+			'flight-415',
+			{
+				version: 1,
+				patch: null,
+				attributes: [readFrom('number', 'Flight number', 'AB 415', ['e12']), missing('departs', 'Departs')]
+			}
+		],
+		[
+			'bill',
+			{
+				version: 1,
+				patch: null,
+				attributes: [
+					readFrom('amount', 'Amount', '€84.20', ['e4']),
+					readFrom('due', 'Due', 'Friday 4 December 2026', ['e4'])
+				]
+			}
+		],
+		[
+			'purchase-books',
+			{
+				version: 1,
+				patch: null,
+				attributes: [readFrom('order', 'Order', '20931', ['e6']), missing('total', 'Total')]
+			}
+		],
+		[
+			'purchase-hotel',
+			{
+				version: 1,
+				patch: null,
+				attributes: [readFrom('order', 'Order', '48213', ['e10']), readFrom('total', 'Total', '€620.00', ['e11'])]
+			}
+		],
+		[
+			'purchase-flights',
+			{
+				version: 1,
+				patch: null,
+				attributes: [readFrom('order', 'Order', 'QK7R2M', ['e12']), readFrom('total', 'Total', '€412.60', ['e13'])]
+			}
+		]
+	]);
+}
+
+/** The cards as they stand now, by id. */
+let cardStates = initialCards();
+
 /** The four states duplex keeps for an entry. */
 interface State {
 	unread: boolean;
@@ -527,6 +655,7 @@ export function reset(): void {
 	added.clear();
 	pending.clear();
 	sentCount = 0;
+	cardStates = initialCards();
 	for (const t of baseThreads.values()) {
 		for (const e of t.entries) {
 			states.set(e.id, {
@@ -736,10 +865,117 @@ async function decide(
 	return result;
 }
 
+/** The title the main view shows for each thread, by thread id. */
+const rowTitles = new Map(rows.filter((r) => r.threadId !== null).map((r) => [r.threadId, r.title]));
+
+/** Every entry as a row built from the entry itself, with every card it is on. */
+function heldRows(): EntryRow[] {
+	const made: EntryRow[] = [];
+	for (const id of baseThreads.keys()) {
+		const found = threadOf(id);
+		const list = entriesOf(id);
+		for (const e of list) {
+			made.push({
+				id: e.id,
+				threadId: id,
+				entryType: found.entryType,
+				who: e.who,
+				title: rowTitles.get(id) ?? found.title,
+				snippet: e.body[0] ?? '',
+				arrived: e.arrived,
+				...stateOf(e.id),
+				inThread: list.length,
+				attachments: e.attachments.length,
+				flags: e.flags.map(({ id, name }) => ({ id, name })),
+				cards: e.cards.map(({ id, type, title }) => ({ id, type, title }))
+			});
+		}
+	}
+	for (const r of rows) {
+		if (r.threadId === null) made.push({ ...r, ...stateOf(r.id) });
+	}
+	// Times written this way sort as text.
+	return made.sort((a, b) => (a.arrived < b.arrived ? 1 : a.arrived > b.arrived ? -1 : 0));
+}
+
+export async function card(id: string): Promise<Card | null> {
+	const kept = cardStates.get(id);
+	if (!kept) return null;
+	const everything = heldRows();
+	const held = everything
+		.filter((r) => r.cards.some((c) => c.id === id))
+		.map((r) => ({ ...r, cards: r.cards.filter((c) => c.id !== id) }));
+	const link = (entry: string): EntryLink => {
+		const found = everything.find((r) => r.id === entry);
+		if (!found) throw new Error(`No entry ${entry}`);
+		return { id: found.id, threadId: found.threadId, title: found.title };
+	};
+	const shared: SharedCard[] = [];
+	for (const other of cardStates.keys()) {
+		if (other === id) continue;
+		const n = everything.filter((r) => r.cards.some((c) => c.id === id) && r.cards.some((c) => c.id === other)).length;
+		if (n > 0) shared.push({ ...cardOf(other), shared: n });
+	}
+	return {
+		now: clock(),
+		...cardOf(id),
+		version: kept.version,
+		patch: kept.patch
+			? {
+					id: kept.patch.id,
+					by: kept.patch.by,
+					read: held.length,
+					changes: kept.patch.changes.map((c) => ({ ...c, from: c.from.map(link) }))
+				}
+			: null,
+		attributes: kept.attributes.map(({ notFound, from, ...a }) => ({
+			...a,
+			from: from.map(link),
+			lookedIn: notFound ? held.length : null
+		})),
+		entries: held,
+		shared
+	};
+}
+
+/** The type and title of a card, which the names of its entries do not change. */
+function cardOf(id: string): CardRef {
+	const found = Object.hasOwn(cards, id) ? cards[id as CardId] : undefined;
+	if (!found) throw new Error(`No card ${id}`);
+	return { ...found };
+}
+
+async function settle(action: Extract<Action, { kind: 'apply-patch' | 'discard-patch' }>): Promise<Outcome> {
+	const kept = cardStates.get(action.card);
+	if (!kept) return { kind: 'failed', why: 'There is no such card.' };
+	const waiting = kept.patch;
+	if (!waiting || waiting.id !== action.patch) {
+		return { kind: 'failed', why: 'That patch is no longer waiting.' };
+	}
+	if (action.kind === 'apply-patch') {
+		for (const change of waiting.changes) {
+			const target = kept.attributes.find((a) => a.id === change.attribute);
+			if (!target) continue;
+			Object.assign(target, {
+				value: change.wouldBe,
+				decidedBy: waiting.by,
+				decidedOn: null,
+				replaced: null,
+				from: [...change.from],
+				notFound: false
+			});
+		}
+	}
+	kept.patch = null;
+	applied.add(action.id);
+	return { kind: 'done' };
+}
+
 export async function act(action: Action): Promise<Outcome> {
 	if (applied.has(action.id)) return { kind: 'done' };
 	if (action.kind === 'reply') return reply(action);
 	if (action.kind === 'send-again' || action.kind === 'leave') return decide(action);
+	if ('patch' in action) return settle(action);
 	if (!action.entries.every((id) => states.has(id))) {
 		return { kind: 'failed', why: 'There is no such entry.' };
 	}

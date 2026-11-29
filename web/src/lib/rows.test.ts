@@ -26,8 +26,8 @@ describe('facts', () => {
 			{ kind: 'flag', name: 'from a person' },
 			{ kind: 'flag', name: 'needs a reply' },
 			{ kind: 'text', text: 'Starred' },
-			{ kind: 'card', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' },
-			{ kind: 'card', text: 'Bill: Fernhill Energy, due 4 December', href: '/cards/bill' }
+			{ kind: 'link', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' },
+			{ kind: 'link', text: 'Bill: Fernhill Energy, due 4 December', href: '/cards/bill' }
 		]);
 	});
 
