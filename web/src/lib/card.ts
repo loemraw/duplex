@@ -1,9 +1,14 @@
-import type { Attribute, Card, Patch, SharedCard } from '#lib/data/index.ts';
+import type { Attribute, Card, CardRef, Patch, SharedCard } from '#lib/data/index.ts';
 import type { Fact } from '#lib/rows.ts';
 import { count, dayMonth } from '#lib/words.ts';
 
 /** A piece of a sentence: plain words, or words that are a link. */
 export type Part = { text: string } | { text: string; href: string };
+
+/** A card as a row or a sentence names it: its type, a colon and its title. */
+export function cardName(card: CardRef): string {
+	return `${card.type}: ${card.title}`;
+}
 
 /** The line of facts under a card's title. */
 export function cardFacts(card: Card): Fact[] {

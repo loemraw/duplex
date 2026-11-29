@@ -603,7 +603,13 @@ function initialCards(): Map<string, StoredCard> {
 			'purchase-books',
 			{
 				version: 1,
-				patch: null,
+				patch: {
+					id: 'p-books-slow',
+					by: DECIDER,
+					changes: [
+						{ attribute: 'total', name: 'Total', now: null, wouldBe: '€38.50', from: ['e6'] }
+					]
+				},
 				attributes: [readFrom('order', 'Order', '20931', ['e6']), missing('total', 'Total')]
 			}
 		],
@@ -910,6 +916,7 @@ export async function card(id: string): Promise<Card | null> {
 		if (!found) throw new Error(`No entry ${entry}`);
 		return { id: found.id, threadId: found.threadId, title: found.title };
 	};
+	const waiting = waitingPatch(kept);
 	const shared: SharedCard[] = [];
 	for (const other of cardStates.keys()) {
 		if (other === id) continue;
@@ -920,12 +927,12 @@ export async function card(id: string): Promise<Card | null> {
 		now: clock(),
 		...cardOf(id),
 		version: kept.version,
-		patch: kept.patch
+		patch: waiting
 			? {
-					id: kept.patch.id,
-					by: kept.patch.by,
+					id: waiting.id,
+					by: waiting.by,
 					read: held.length,
-					changes: kept.patch.changes.map((c) => ({ ...c, from: c.from.map(link) }))
+					changes: waiting.changes.map((c) => ({ ...c, from: c.from.map(link) }))
 				}
 			: null,
 		attributes: kept.attributes.map(({ notFound, from, ...a }) => ({
@@ -945,10 +952,39 @@ function cardOf(id: string): CardRef {
 	return { ...found };
 }
 
+/**
+ * The patch waiting on a card, without any change to an attribute the user decided. Null when
+ * none is waiting, or when nothing is left of it.
+ */
+function waitingPatch(kept: StoredCard): StoredPatch | null {
+	if (!kept.patch) return null;
+	const changes = kept.patch.changes.filter(
+		(c) => kept.attributes.find((a) => a.id === c.attribute)?.decidedBy !== 'you'
+	);
+	return changes.length > 0 ? { ...kept.patch, changes } : null;
+}
+
+/**
+ * Makes a patch the one waiting on a card, as a model would. For the invented data and its
+ * tests only: no view proposes anything. `reset()` undoes it.
+ */
+export function propose(cardId: string, patch: Patch): void {
+	const kept = cardStates.get(cardId);
+	if (!kept) throw new Error(`No card ${cardId}`);
+	kept.patch = {
+		id: patch.id,
+		by: patch.by,
+		changes: patch.changes.map((c) => ({ ...c, from: c.from.map((e) => e.id) }))
+	};
+}
+
 async function settle(action: Extract<Action, { kind: 'apply-patch' | 'discard-patch' }>): Promise<Outcome> {
+	// A patch whose id ends in -slow takes as long as a slow reply, so that a press can be
+	// seen working and a second press can meet the first. It is looked at after the wait.
+	if (action.patch.endsWith('-slow')) await pause();
 	const kept = cardStates.get(action.card);
 	if (!kept) return { kind: 'failed', why: 'There is no such card.' };
-	const waiting = kept.patch;
+	const waiting = waitingPatch(kept);
 	if (!waiting || waiting.id !== action.patch) {
 		return { kind: 'failed', why: 'That patch is no longer waiting.' };
 	}

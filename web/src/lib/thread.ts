@@ -1,5 +1,7 @@
 import type { Organize, Thread, ThreadEntry } from '#lib/data/index.ts';
 import type { Fact } from '#lib/rows.ts';
+import { cardName } from '#lib/card.ts';
+import { repeated } from '#lib/presses.ts';
 import { capitalised } from '#lib/words.ts';
 
 /** Whether an entry starts open: the newest one does, and so does any that is unread. */
@@ -58,7 +60,7 @@ export function buttonText(button: Offered, pressed: Organize | null): string {
 
 /** Whether a press counts: nothing is working, and it is not the second click of a double click. */
 export function accepts(working: boolean, clicks: number): boolean {
-	return !working && clicks <= 1;
+	return !working && !repeated(clicks);
 }
 
 /** The entries of a thread that are unread. */
@@ -119,7 +121,7 @@ export function understanding(entry: ThreadEntry): Understood[] {
 		})),
 		...entry.cards.map((c): Understood => ({
 			kind: 'card',
-			text: `${c.type}: ${c.title}`,
+			text: cardName(c),
 			href: `/cards/${c.id}`,
 			decidedBy: c.decidedBy
 		}))
@@ -145,7 +147,7 @@ export function entryFacts(entry: ThreadEntry): Fact[] {
 	return [
 		...entry.flags.map((f): Fact => ({ kind: 'flag', name: f.name })),
 		...entry.cards.map(
-			(c): Fact => ({ kind: 'link', text: `${c.type}: ${c.title}`, href: `/cards/${c.id}` })
+			(c): Fact => ({ kind: 'link', text: cardName(c), href: `/cards/${c.id}` })
 		)
 	];
 }

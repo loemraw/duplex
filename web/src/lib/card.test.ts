@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { card } from '#lib/data/index.ts';
 import type { Attribute, Patch, SharedCard } from '#lib/data/index.ts';
-import { cardFacts, patchSays, provenance, settles, sharedSays } from './card.ts';
+import { cardFacts, cardName, patchSays, provenance, settles, sharedSays } from './card.ts';
 
 const now = '2026-11-28T10:00';
 
@@ -15,6 +15,14 @@ const attribute = (more: Partial<Attribute>): Attribute => ({
 	from: [],
 	lookedIn: null,
 	...more
+});
+
+describe('cardName', () => {
+	it('joins the type and the title', () => {
+		expect(cardName({ id: 'trip', type: 'Trip', title: 'Lisbon, 11 to 15 December' })).toBe(
+			'Trip: Lisbon, 11 to 15 December'
+		);
+	});
 });
 
 describe('cardFacts', () => {

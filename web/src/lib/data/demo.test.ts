@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, card, mainView, reset, status, thread } from './demo.ts';
+import { act, card, mainView, propose, reset, status, thread } from './demo.ts';
 import type { Organize } from './types.ts';
 
 beforeEach(reset);
@@ -611,7 +611,7 @@ describe('card', () => {
 		});
 	});
 
-	it('has the other cards, and a patch on none of them', async () => {
+	it('has the other cards, and a patch only on the books', async () => {
 		const expected: Record<string, [string, string, (string | null)[]]> = {
 			'flight-412': ['Flight', 'AB 412 on 11 December', ['AB 412', 'Friday 11 December 2026, 7:55am']],
 			'flight-415': ['Flight', 'AB 415 on 15 December', ['AB 415', null]],
@@ -622,7 +622,8 @@ describe('card', () => {
 		};
 		for (const [id, [type, title, values]] of Object.entries(expected)) {
 			const found = (await card(id))!;
-			expect(found, id).toMatchObject({ type, title, version: 1, patch: null });
+			expect(found, id).toMatchObject({ type, title, version: 1 });
+			expect(found.patch === null, id).toBe(id !== 'purchase-books');
 			expect(found.attributes.map((a) => a.value), id).toEqual(values);
 			expect(found.attributes.every((a) => a.decidedBy === 'small-local'), id).toBe(true);
 		}
@@ -742,6 +743,65 @@ describe('card', () => {
 		expect(await settle('second')).toEqual(wrong);
 		expect(await trip()).toEqual(after);
 		expect(await settle('third', 'discard-patch', 'bill', 'p-trip-1')).toEqual(wrong);
+	});
+
+	it('gives the books a slow patch for one value read from one entry', async () => {
+		const books = (await card('purchase-books'))!;
+		expect(books.patch).toEqual({
+			id: 'p-books-slow',
+			by: 'small-local',
+			read: books.entries.length,
+			changes: [
+				{
+					attribute: 'total',
+					name: 'Total',
+					now: null,
+					wouldBe: '€38.50',
+					from: [{ id: 'e6', threadId: 't-order', title: 'Your order 20931 has shipped' }]
+				}
+			]
+		});
+		expect(await settle('slow-1', 'apply-patch', 'purchase-books', 'p-books-slow')).toEqual({
+			kind: 'done'
+		});
+		expect((await card('purchase-books'))!.attributes[1]).toMatchObject({ value: '€38.50' });
+	});
+
+	it('never shows or applies a change to what the user decided', async () => {
+		const change = (attribute: string, name: string, now: string, wouldBe: string) => ({
+			attribute,
+			name,
+			now,
+			wouldBe,
+			from: []
+		});
+		propose('trip', {
+			id: 'p-mixed',
+			by: 'small-local',
+			read: 7,
+			changes: [
+				change('destination', 'Destination', 'Lisbon', 'Lisboa'),
+				change('travellers', 'Travellers', '3', '5')
+			]
+		});
+		expect((await trip()).patch?.changes.map((c) => c.attribute)).toEqual(['travellers']);
+		expect(await settle('mixed-1', 'apply-patch', 'trip', 'p-mixed')).toEqual({ kind: 'done' });
+		expect(await valueOf('destination')).toMatchObject({
+			value: 'Lisbon',
+			decidedBy: 'you',
+			replaced: { by: 'small-local', value: 'Lisboa' }
+		});
+		expect((await valueOf('travellers')).value).toBe('5');
+
+		reset();
+		propose('trip', {
+			id: 'p-only',
+			by: 'small-local',
+			read: 7,
+			changes: [change('destination', 'Destination', 'Lisbon', 'Lisboa')]
+		});
+		expect((await trip()).patch).toBeNull();
+		expect(await settle('only-1', 'apply-patch', 'trip', 'p-only')).toEqual(wrong);
 	});
 
 	it('keeps the entry it was built from after a reply', async () => {

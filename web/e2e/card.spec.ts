@@ -144,6 +144,68 @@ test('lists the cards that share an entry', async ({ page }) => {
 	await expect(notice(page)).toHaveCount(0);
 });
 
+test('does not follow a link with the second click of a double click', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 800 });
+	await open(page);
+	// Near the top left of the button: once the notice is gone, a link to the booking is
+	// what lies under that point at this width.
+	await button(page, 'Apply').click({ position: { x: 10, y: 4 } });
+	await expect(page.getByRole('status')).toHaveText('Applied.');
+	// Without moving the pointer: what was under it has moved.
+	await page.mouse.down({ clickCount: 2 });
+	await page.mouse.up({ clickCount: 2 });
+	// A fixed wait, to show that nothing follows the second click.
+	await page.waitForTimeout(500);
+	await expect(page).toHaveURL(/\/cards\/trip$/);
+});
+
+test('shows a patch being applied, and takes no other press meanwhile', async ({ page }) => {
+	await page.goto('/cards/purchase-books');
+	await expect(notice(page)).toContainText(
+		'1 value would change. Nothing changes until you apply it.'
+	);
+	await button(page, 'Apply').click();
+	await expect(button(page, 'Applying…')).toBeVisible();
+	for (const name of ['Applying…', 'Discard']) {
+		await expect(button(page, name)).toHaveAttribute('aria-disabled', 'true');
+		await expect(button(page, name)).not.toHaveAttribute('disabled');
+	}
+	await button(page, 'Discard').dispatchEvent('click');
+	await expect(page.getByRole('status')).toHaveText('Applied.');
+	await expect(value(page, 'Total')).toContainText('€38.50');
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('says so when a press changed nothing', async ({ page }) => {
+	await page.goto('/cards/purchase-books');
+	await button(page, 'Apply').click();
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: 'Entries', exact: true })
+		.click();
+	await expect(page).toHaveURL(/\/$/);
+	await page.goBack();
+	await expect(button(page, 'Apply')).toBeVisible();
+	await button(page, 'Apply').click();
+	await expect(page.getByRole('alert')).toHaveText(
+		'Nothing was changed. That patch is no longer waiting.'
+	);
+	await expect(value(page, 'Total')).toContainText('€38.50');
+});
+
+test('carries nothing from one card to another', async ({ page }) => {
+	await open(page);
+	await button(page, 'Apply').click();
+	await expect(page.getByRole('status')).toHaveText('Applied.');
+	await page
+		.getByRole('heading', { name: 'Cards that share an entry' })
+		.locator('xpath=following-sibling::ul[1]')
+		.getByRole('link', { name: 'Flight: AB 412 on 11 December', exact: true })
+		.click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('AB 412 on 11 December');
+	await expect(page.getByRole('status')).toHaveText('');
+});
+
 test('says so when there is no such card', async ({ page }) => {
 	for (const id of ['nope', 'toString']) {
 		await page.goto(`/cards/${id}`);

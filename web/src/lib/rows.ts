@@ -1,4 +1,5 @@
 import type { EntryRow } from '#lib/data/index.ts';
+import { cardName } from '#lib/card.ts';
 import { count, day } from '#lib/words.ts';
 
 /** Rows that arrived on the same day, under the name of that day. */
@@ -36,7 +37,7 @@ export function facts(row: EntryRow): Fact[] {
 	if (row.starred) list.push({ kind: 'text', text: 'Starred' });
 	if (row.muted) list.push({ kind: 'text', text: 'Muted' });
 	for (const card of row.cards) {
-		list.push({ kind: 'link', text: `${card.type}: ${card.title}`, href: `/cards/${card.id}` });
+		list.push({ kind: 'link', text: cardName(card), href: `/cards/${card.id}` });
 	}
 	return list;
 }

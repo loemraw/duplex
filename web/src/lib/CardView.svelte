@@ -3,7 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import { act } from '#lib/data/index.ts';
 	import type { Card } from '#lib/data/index.ts';
-	import { cardFacts, patchSays, provenance, settles, sharedSays } from '#lib/card.ts';
+	import { cardFacts, cardName, patchSays, provenance, settles, sharedSays } from '#lib/card.ts';
 	import type { Settle } from '#lib/card.ts';
 	import EntryRows from '#lib/EntryRows.svelte';
 	import Facts from '#lib/Facts.svelte';
@@ -110,7 +110,7 @@
 		<h2>Cards that share an entry</h2>
 		<ul>
 			{#each card.shared as other (other.id)}
-				<li><a href="/cards/{other.id}">{other.type}: {other.title}</a>{sharedSays(other)}</li>
+				<li><a href="/cards/{other.id}">{cardName(other)}</a>{sharedSays(other)}</li>
 			{/each}
 		</ul>
 	{/if}
