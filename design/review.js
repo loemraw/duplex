@@ -46,7 +46,15 @@
     root.setAttribute("data-" + name, value);
   }
 
+  // A folder's own address and its index page are the same place.
+  function place(pathname) {
+    return pathname.replace(/\/$/, "/index.html");
+  }
+
   Object.keys(choices).forEach(function (name) {
+    if (asked.has(name)) {
+      keep(name, current(name));
+    }
     apply(name, current(name));
   });
 
@@ -60,7 +68,7 @@
       var address = new URL(page[1], home);
       link.textContent = page[0];
       link.href = address.href;
-      if (address.pathname === location.pathname) {
+      if (place(address.pathname) === place(location.pathname)) {
         link.setAttribute("aria-current", "page");
       }
       bar.appendChild(link);
