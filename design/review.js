@@ -18,7 +18,11 @@
   };
   var first = { type: "system", density: "regular", theme: "auto" };
   var root = document.documentElement;
-  var asked = new URLSearchParams(location.search);
+  var arrival = performance.getEntriesByType("navigation")[0];
+  // A choice in the address counts when the page is first opened, not when it is reloaded
+  // or returned to: by then a later choice made in the bar must win.
+  var opened = !arrival || arrival.type === "navigate";
+  var asked = new URLSearchParams(opened ? location.search : "");
   var home = new URL(".", document.currentScript.src);
 
   function kept(name) {
@@ -38,7 +42,11 @@
   }
 
   function current(name) {
-    var value = asked.get(name) || kept(name);
+    var given = asked.get(name);
+    if (choices[name].indexOf(given) !== -1) {
+      return given;
+    }
+    var value = kept(name);
     return choices[name].indexOf(value) === -1 ? first[name] : value;
   }
 
@@ -52,8 +60,8 @@
   }
 
   Object.keys(choices).forEach(function (name) {
-    if (asked.has(name)) {
-      keep(name, current(name));
+    if (choices[name].indexOf(asked.get(name)) !== -1) {
+      keep(name, asked.get(name));
     }
     apply(name, current(name));
   });
