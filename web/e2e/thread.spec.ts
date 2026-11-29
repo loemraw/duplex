@@ -25,7 +25,9 @@ test('opens a thread from its row', async ({ page }) => {
 		'Archive',
 		'Star',
 		'Mark unread',
-		'Mute'
+		'Mute',
+		// The reply form's button follows the four that organize the thread.
+		'Send'
 	]);
 	await expect(entries(page)).toHaveCount(3);
 	for (const [i, isOpen] of [false, false, true].entries()) {

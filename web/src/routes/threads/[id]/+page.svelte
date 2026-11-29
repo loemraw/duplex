@@ -17,6 +17,7 @@
 		understanding
 	} from '#lib/thread.ts';
 	import type { Offered } from '#lib/thread.ts';
+	import { maybeSent, recipients, replyChoices, replyGoesTo, sendText, wordsProblem } from '#lib/reply.ts';
 	import { count, dayAndTime, list } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -32,8 +33,62 @@
 	/** What is said once an action is done. */
 	let said = $state('');
 
+	/** Which send button was pressed and has not finished, if any. */
+	let sending = $state<'send' | 'again' | null>(null);
+	/** Whether anything is working: an organizing button or a send. */
+	const working = $derived(pressed !== null || sending !== null);
+
+	let words = $state('');
+	let to = $state<'one' | 'everyone'>('everyone');
+	/** What is wrong with the words, once a press of Send found it. */
+	let problem = $state<string | null>(null);
+	/** Why the reply was not sent, if it was not. */
+	let notSent = $state<string | null>(null);
+	/** Why it is not known whether the reply was sent, while it is not known. */
+	let unknown = $state<string | null>(null);
+	let message = $state<HTMLTextAreaElement>();
+	/** Whether the words and the choice can no longer be changed. */
+	const locked = $derived(working || unknown !== null);
+
+	async function send(which: 'send' | 'again', event: MouseEvent) {
+		const offer = thread.reply;
+		if (!offer || !accepts(working, event.detail)) return;
+		notSent = null;
+		problem = wordsProblem(words);
+		if (problem !== null) {
+			message?.focus();
+			return;
+		}
+		sending = which;
+		said = '';
+		try {
+			const outcome = await act({ id: newId(), kind: 'reply', entry: offer.entry, to, words });
+			unknown = null;
+			if (outcome.kind === 'done') {
+				await refreshAll();
+				words = '';
+				to = 'everyone';
+				said = 'Sent.';
+			} else if (outcome.kind === 'failed') {
+				notSent = outcome.why;
+			} else {
+				unknown = outcome.why;
+			}
+		} finally {
+			sending = null;
+		}
+	}
+
+	function leaveIt(event: MouseEvent) {
+		if (!accepts(working, event.detail)) return;
+		words = '';
+		to = 'everyone';
+		unknown = null;
+		said = 'Left as it is.';
+	}
+
 	async function press(button: Offered, event: MouseEvent) {
-		if (!accepts(pressed !== null, event.detail)) return;
+		if (!accepts(working, event.detail)) return;
 		pressed = button.kind;
 		failure = null;
 		said = '';
@@ -86,7 +141,7 @@
 
 	<div class="actions">
 		{#each offered(thread) as button (button.place)}
-			<button type="button" aria-disabled={pressed !== null ? 'true' : undefined} onclick={(event) => press(button, event)}>{buttonText(button, pressed)}</button>
+			<button type="button" aria-disabled={working ? 'true' : undefined} onclick={(event) => press(button, event)}>{buttonText(button, pressed)}</button>
 		{/each}
 	</div>
 	<p class="visually-hidden" role="status">{said}</p>
@@ -150,4 +205,48 @@
 			{/if}
 		</details>
 	{/each}
+
+	{#if thread.reply}
+		{@const offer = thread.reply}
+		{@const choices = replyChoices(offer)}
+		<h2>Reply</h2>
+		<form onsubmit={(event) => event.preventDefault()}>
+			{#if choices.length > 0}
+				<fieldset class="field">
+					<legend>Reply to</legend>
+					{#each choices as choice (choice.value)}
+						<label><input type="radio" name="to" value={choice.value} checked={to === choice.value} aria-disabled={locked ? 'true' : undefined} onclick={(event) => { if (locked) event.preventDefault(); }} onchange={() => (to = choice.value)}> {choice.name}</label>
+					{/each}
+				</fieldset>
+			{:else}
+				<p>{replyGoesTo(offer)}</p>
+			{/if}
+			<div class="field">
+				<label for="message">Message</label>
+				{#if problem !== null}
+					<p class="error" id="message-problem">{problem}</p>
+				{/if}
+				<textarea id="message" name="message" bind:value={words} bind:this={message} readonly={locked} aria-invalid={problem !== null ? 'true' : undefined} aria-describedby={problem !== null ? 'message-problem' : undefined} oninput={() => (problem = null)}></textarea>
+			</div>
+			{#if notSent !== null}
+				<div class="notice problem" role="alert">
+					<p><strong>Your reply was not sent.</strong> {notSent}</p>
+				</div>
+			{/if}
+			{#if unknown !== null}
+				<div class="notice decide" role="alert">
+					<p><strong>Your reply may or may not have been sent.</strong> {maybeSent(unknown, recipients(offer, to))}</p>
+					<div class="actions">
+						<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={(event) => send('again', event)}>{sendText('again', sending)}</button>
+						<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
+					</div>
+				</div>
+			{:else}
+				<div class="actions">
+					<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={(event) => send('send', event)}>{sendText('send', sending)}</button>
+				</div>
+			{/if}
+			<p class="note">Sent through {offer.through} from {offer.from}.</p>
+		</form>
+	{/if}
 </main>

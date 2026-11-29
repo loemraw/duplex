@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act, mainView, reset, status, thread } from './demo.ts';
+import type { Organize } from './types.ts';
 
 beforeEach(reset);
 
@@ -95,7 +96,7 @@ describe('mainView', () => {
 describe('act', () => {
 	const dinnerIds = ['e1-1', 'e1-2', 'e1-3', 'e1'];
 	let n = 0;
-	const action = (kind: Parameters<typeof act>[0]['kind'], entries: string[], id = `a${n++}`) => ({
+	const action = (kind: Organize, entries: string[], id = `a${n++}`) => ({
 		id,
 		kind,
 		entries
@@ -173,6 +174,121 @@ describe('act', () => {
 	});
 });
 
+describe('replying', () => {
+	const send = (id: string, entry: string, words: string, to: 'one' | 'everyone' = 'everyone') =>
+		act({ id, kind: 'reply', entry, to, words });
+	const dinner = async () => (await thread('t-dinner'))!;
+	const people = ['Marta Oliveira', 'Tomás Ribeiro', 'Inês Carvalho'];
+
+	it('offers a reply to the newest entry of a thread', async () => {
+		expect((await dinner()).reply).toEqual({
+			entry: 'e1',
+			one: 'Marta Oliveira',
+			everyone: people,
+			through: 'Example Mail',
+			from: 'sam@example.org'
+		});
+	});
+
+	it('offers no choice for a sender who wrote to no one else', async () => {
+		expect((await thread('t-bill'))?.reply).toMatchObject({
+			entry: 'e4',
+			one: null,
+			everyone: ['Fernhill Energy']
+		});
+	});
+
+	it('offers no choice once the newest entry is the user\'s own', async () => {
+		await send('abcdefgh1', 'e1', 'Hello');
+		expect((await dinner()).reply).toMatchObject({ entry: 'r-abcdefgh', one: null, everyone: people });
+	});
+
+	it('adds an entry at the end for a reply to everyone', async () => {
+		expect(await send('11111111-aaaa', 'e1', 'First.\n\n  Second.  \n\n\n')).toEqual({ kind: 'done' });
+		const found = await dinner();
+		expect(found.entries).toHaveLength(5);
+		expect(found.entries[4]).toMatchObject({
+			id: 'r-11111111',
+			who: 'You',
+			arrived: '2026-11-28T10:00',
+			to: people,
+			body: ['First.', 'Second.'],
+			quoted: found.entries[3].body,
+			attachments: [],
+			flags: [],
+			cards: [],
+			unread: false,
+			starred: false,
+			archived: false,
+			muted: false
+		});
+		const first = (await mainView({})).rows[0];
+		expect(first).toMatchObject({ id: 'r-11111111', who: 'You', snippet: 'First.', inThread: 5 });
+	});
+
+	it('adds an entry to the sender alone for a reply to one', async () => {
+		await send('22222222-aaaa', 'e1', 'Only you.', 'one');
+		expect((await dinner()).entries[4].to).toEqual(['Marta Oliveira']);
+	});
+
+	it('adds one entry when the same id is delivered twice', async () => {
+		await send('33333333-aaaa', 'e1', 'Once.');
+		await send('33333333-aaaa', 'e1', 'Once.');
+		expect((await dinner()).entries).toHaveLength(5);
+	});
+
+	it('sends nothing for blank words or an entry that does not exist', async () => {
+		expect(await send('a1', 'e1', ' \n ')).toEqual({ kind: 'failed', why: 'There is nothing to send.' });
+		expect(await send('a2', 'nope', 'Hello')).toEqual({ kind: 'failed', why: 'There is no such entry.' });
+		expect(await send('a3', 'toString', 'Hello')).toEqual({ kind: 'failed', why: 'There is no such entry.' });
+		expect((await dinner()).entries).toHaveLength(4);
+	});
+
+	it('refuses the refused words every time', async () => {
+		for (const id of ['b1', 'b2']) {
+			expect(await send(id, 'e1', ' Fail to send this. ')).toEqual({
+				kind: 'failed',
+				why: 'Example Mail refused the message.'
+			});
+		}
+		expect((await dinner()).entries).toHaveLength(4);
+	});
+
+	it('loses track of the lost words once, then sends them', async () => {
+		expect(await send('c1', 'e1', 'Lose track of this.')).toEqual({
+			kind: 'unknown',
+			why: 'Example Mail stopped answering while it was being sent.'
+		});
+		expect((await dinner()).entries).toHaveLength(4);
+		expect(await send('c2', 'e1', 'Lose track of this.')).toEqual({ kind: 'done' });
+		expect((await dinner()).entries).toHaveLength(5);
+	});
+
+	it('forgets replies and the memory of losing track on reset', async () => {
+		await send('d1', 'e1', 'Lose track of this.');
+		await send('d2', 'e1', 'Hello');
+		reset();
+		expect((await dinner()).entries).toHaveLength(4);
+		expect((await mainView({})).rows[0].id).toBe('e1');
+		expect((await send('d3', 'e1', 'Lose track of this.')).kind).toBe('unknown');
+	});
+
+	it('keeps rows and threads consistent after a reply', async () => {
+		await send('e0000000', 'e1', 'Hello');
+		for (const row of (await mainView({})).rows) {
+			if (row.threadId === null) continue;
+			const found = (await thread(row.threadId))!;
+			const newest = found.entries.at(-1)!;
+			expect(found.entries, row.id).toHaveLength(row.inThread);
+			expect(newest.id).toBe(row.id);
+			expect(newest.who).toBe(row.who);
+			expect(newest.arrived).toBe(row.arrived);
+			expect(newest.body[0]).toBe(row.snippet);
+			expect(newest.attachments).toHaveLength(row.attachments);
+		}
+	});
+});
+
 describe('status', () => {
 	it('answers what is behind', async () => {
 		expect(await status()).toEqual({
@@ -180,5 +296,10 @@ describe('status', () => {
 			newestArrived: '2026-11-28T09:42',
 			unreachableModels: [{ name: 'small-local', waiting: 3 }]
 		});
+	});
+
+	it('counts a reply the reader sent as the newest entry', async () => {
+		await act({ id: 'status-reply', kind: 'reply', entry: 'e1', to: 'everyone', words: 'On my way.' });
+		expect((await status()).newestArrived).toBe('2026-11-28T10:00');
 	});
 });

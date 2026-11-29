@@ -112,6 +112,25 @@ export interface Thread {
 	entryType: string;
 	/** Oldest first. */
 	entries: ThreadEntry[];
+	/** What replying in the thread would be. Null when the thread cannot be replied to. */
+	reply: ReplyOffer | null;
+}
+
+/** What replying in a thread would be. */
+export interface ReplyOffer {
+	/** The entry a reply answers: the newest in the thread. */
+	entry: string;
+	/**
+	 * The sender of that entry, when a reply can go to them alone. Null when the entry is the
+	 * user's own, or when it went to no one else.
+	 */
+	one: string | null;
+	/** Everyone a reply to all goes to, as the interface names them. */
+	everyone: string[];
+	/** The source it goes through, as the interface names it. */
+	through: string;
+	/** The account it is sent from. */
+	from: string;
 }
 
 /** A way of organizing entries. Read, archived, starred and muted are states duplex keeps. */
@@ -129,15 +148,29 @@ export type Organize =
  * Something the user asks duplex to do. It carries its own id, so that it is applied once
  * however often it is delivered.
  */
-export interface Action {
-	id: string;
-	kind: Organize;
-	/** The entries it applies to. */
-	entries: string[];
-}
+export type Action =
+	| {
+			id: string;
+			kind: Organize;
+			/** The entries it applies to. */
+			entries: string[];
+	  }
+	| {
+			id: string;
+			kind: 'reply';
+			/** The entry it answers. */
+			entry: string;
+			/** Whether it goes to the sender alone or to everyone. */
+			to: 'one' | 'everyone';
+			words: string;
+	  };
 
 /** How an action ended. */
-export type Outcome = { kind: 'done' } | { kind: 'failed'; why: string };
+export type Outcome =
+	| { kind: 'done' }
+	| { kind: 'failed'; why: string }
+	/** The action may or may not have reached the source. */
+	| { kind: 'unknown'; why: string };
 
 /** What is not working or is behind. */
 export interface Status {
