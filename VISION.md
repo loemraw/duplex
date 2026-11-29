@@ -34,10 +34,11 @@ data, a new type of card or a new model is added by plugging it in.
    - Nothing already understood is rewritten unless the user asks.
 6. Every change is recorded and can be undone.
    - Nothing is overwritten.
+   - The dataset keeps what changed, who changed it and when.
 7. Only the user acts.
    - Nothing is sent or changed in a source except by an explicit user action.
 8. No model is built in.
-   - Any model can do a job, local or cloud.
+   - Any model can do a job, local or cloud, and can be swapped for another.
    - duplex keeps the numbers that say which one should.
 9. It is mine.
    - It runs on the user's hardware, for one user.
@@ -133,8 +134,10 @@ data, a new type of card or a new model is added by plugging it in.
 - A version can add fields or attributes and remove them, but never rename one or change
   what it means.
   - A name therefore means the same thing in every version that has it.
+  - A query over a field or attribute covers exactly the versions that have it.
 - The interface shows each field and attribute under a display name.
-  - Changing a display name changes nothing in the data and is not a new version.
+  - Changing a display name changes it everywhere in the interface and nothing in the data.
+  - It is not a new version.
 - An entry or card on an older version stays valid.
   - It is shown, searched, counted and acted on by the fields or attributes it has.
   - It does not show ones that came later.
@@ -171,8 +174,8 @@ data, a new type of card or a new model is added by plugging it in.
   - A receipt's total, a booking's dates and a tracking number are read this way.
   - A model does the reading, and each attribute is traced back to its entry.
 - Entries about the same thing are gathered into one card, from any source and any kind.
-  - A trip holds the airline's and the hotel's emails, the chat that planned it and the
-    charges on the card.
+  - A trip holds the airline's and the hotel's emails, the chat that planned it, the
+    charges on the card and the calendar events.
 - Each new entry is judged once, when it arrives.
   - It joins an existing card, starts a new one, or neither.
   - The rule for what belongs on a card is part of the instructions, not of the version, and
@@ -180,7 +183,7 @@ data, a new type of card or a new model is added by plugging it in.
 - Cards can contain cards.
   - A trip has its flights and its stay; a purchase has its shipment.
 - Each entry is flagged with what it is to the user.
-  - Examples are from a person, a receipt, a promotion and a sign-in code.
+  - Examples are from a person, a receipt, a promotion, a newsletter and a sign-in code.
   - Views filter on flags.
   - A flag never removes an entry.
 - duplex says what is waiting on the user.
@@ -242,6 +245,7 @@ data, a new type of card or a new model is added by plugging it in.
 - The interface offers exactly the actions that are possible.
   - A kind defines the actions that make sense for it.
   - A source declares which of them it can carry out.
+  - Some kinds have no actions.
 - Every action starts from an explicit user action in the interface.
   - No model, and no connector on its own, sends anything or changes anything in a source.
 - An action that may have reached the source is never retried automatically.
@@ -256,6 +260,7 @@ data, a new type of card or a new model is added by plugging it in.
   - duplex depends on the contract, never on a particular model.
 - Any model that fulfils a role's contract can be assigned to it by changing a setting.
   - The model can be local or cloud.
+  - Each role has its own.
 - What is assigned, recorded and compared is a configuration.
   - A configuration is a model together with its instructions and parameters.
   - A configuration never changes: a different model, different instructions or a different
@@ -266,6 +271,7 @@ data, a new type of card or a new model is added by plugging it in.
     fast, at what cost.
 - A candidate configuration can be run on the same entries as the current one, and the two
   compared.
+  - It can run over stored entries, or beside the current one on new entries.
   - An experiment changes nothing the user sees and touches no source.
   - Promoting a candidate means assigning it to the role.
 - The user chooses what a model outside their network may be given.
