@@ -28,6 +28,9 @@ Every table other than `patch` keeps its history in the same way.
 - A table's primary key is the columns that identify what a row describes, followed by
   `since`.
   - At most one row for each is current.
+- A table's definition declares only those two columns and that primary key.
+  - duplex adds the index and the triggers that guard the table when it creates the
+    database.
 - The database guards all of this itself, so a mistaken write is refused whichever tool
   makes it.
   - It refuses to delete a row, to change a row's values or to write one row over another.
