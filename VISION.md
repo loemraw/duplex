@@ -231,6 +231,10 @@ type, a new card type or a new model is added by plugging it in.
   - It does not guess.
 - A new model or a new version applies to what is taken in from then on.
   - Nothing already there changes on its own.
+- When a new entry joins a card, the card reads that entry.
+  - What it read from its earlier entries stays as it was, unless the new entry says
+    otherwise.
+  - A card reads all its entries again only when the user asks it to, or upgrades it.
 - The user can have one card understand its entries again.
   - The result is a patch shown against what is there now.
   - The user applies or discards it.
