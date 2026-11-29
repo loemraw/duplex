@@ -192,6 +192,15 @@ data, a new type of card or a new model is added by plugging it in.
     applies forward.
 - A card takes from an entry only what is about itself.
   - Two flight cards read the same confirmation and fill different values.
+- A card type says which of its attributes identify a card.
+  - A flight might be identified by its flight number and departure date, a purchase by its
+    order number.
+- An entry is read for every thing of a card type that it reports.
+  - Each one joins the card it identifies, or starts a new card.
+  - A round-trip confirmation yields two flights.
+- An entry that does not identify its card is put on one only by a classification that is
+  sure.
+  - "Your flight tomorrow is delayed" names no flight number.
 - Every card stands on its own.
   - A trip and its flights are separate cards that hold some of the same entries.
   - A card shows the other cards that share an entry with it.
