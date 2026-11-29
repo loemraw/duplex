@@ -416,7 +416,7 @@ function fromRow(r: EntryRow & { threadId: string }): Thread {
 }
 
 export async function thread(id: string): Promise<Thread | null> {
-	if (id in writtenThreads) return writtenThreads[id];
+	if (Object.hasOwn(writtenThreads, id)) return writtenThreads[id];
 	const found = rows.find((r) => r.threadId === id);
 	return found ? fromRow({ ...found, threadId: id }) : null;
 }

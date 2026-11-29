@@ -14,6 +14,17 @@ describe('thread', () => {
 		expect(await thread('nope')).toBeNull();
 	});
 
+	it('answers null for the names every object inherits', async () => {
+		for (const id of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+			expect(await thread(id), id).toBeNull();
+		}
+	});
+
+	it('shows no rows for a flag named like an inherited property', async () => {
+		expect((await mainView({ flag: 'toString' })).rows).toEqual([]);
+		expect((await mainView({ flag: '__proto__' })).rows).toEqual([]);
+	});
+
 	it('agrees with the main view for every row that has a thread', async () => {
 		const shown = [...(await mainView({})).rows, ...(await mainView({ archived: true })).rows];
 		let checked = 0;

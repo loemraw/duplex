@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Facts from '#lib/Facts.svelte';
-	import { entryFacts, startsOpen, threadFacts, understanding } from '#lib/thread.ts';
+	import { entryFacts, laidOut, threadFacts, understanding } from '#lib/thread.ts';
 	import { count, dayAndTime, list } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -19,12 +19,12 @@
 	<h1>{thread.title}</h1>
 	<Facts facts={threadFacts(thread)} />
 
-	{#each thread.entries as entry, i (entry.id)}
+	{#each laidOut(thread) as { entry, open, snippet } (entry.id)}
 		{@const understood = understanding(entry)}
-		<details class="entry" open={startsOpen(entry, i === thread.entries.length - 1)}>
+		<details class="entry" {open}>
 			<summary>
 				<span class="who">{entry.who}</span>
-				<span class="snippet">{entry.body[0]}</span>
+				<span class="snippet">{snippet}</span>
 				<time class="when" datetime={entry.arrived}>{dayAndTime(entry.arrived, thread.now)}</time>
 			</summary>
 			<p class="note">To {list(entry.to)}</p>

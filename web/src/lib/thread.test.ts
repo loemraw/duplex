@@ -1,7 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { thread } from '#lib/data/index.ts';
 import type { Thread, ThreadEntry } from '#lib/data/index.ts';
-import { entryFacts, startsOpen, threadFacts, understanding } from './thread.ts';
+import { entryFacts, laidOut, startsOpen, threadFacts, understanding } from './thread.ts';
+
+describe('laidOut', () => {
+	it('opens only the newest entry of t-dinner, with each first paragraph as its snippet', async () => {
+		const found = await dinner();
+		const laid = laidOut(found);
+		expect(laid.map((l) => l.open)).toEqual([false, false, false, true]);
+		expect(laid.map((l) => l.snippet)).toEqual(found.entries.map((e) => e.body[0]));
+	});
+
+	it('opens an unread entry as well as the newest', () => {
+		const entry = (unread: boolean, body: string[]) => ({ unread, body }) as ThreadEntry;
+		const made = {
+			entries: [entry(true, ['a']), entry(false, ['b'])]
+		} as Thread;
+		expect(laidOut(made).map((l) => l.open)).toEqual([true, true]);
+	});
+
+	it('gives an empty snippet for an entry with an empty body', () => {
+		const made = { entries: [{ unread: false, body: [] } as unknown as ThreadEntry] } as Thread;
+		expect(laidOut(made)[0].snippet).toBe('');
+	});
+
+	it('gives an empty list for a thread with no entries', () => {
+		expect(laidOut({ entries: [] } as unknown as Thread)).toEqual([]);
+	});
+});
 
 async function dinner(): Promise<Thread> {
 	const found = await thread('t-dinner');

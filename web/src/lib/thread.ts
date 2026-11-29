@@ -7,6 +7,24 @@ export function startsOpen(entry: ThreadEntry, newest: boolean): boolean {
 	return newest || entry.unread;
 }
 
+/** An entry as the thread view lays it out. */
+export interface Laid {
+	entry: ThreadEntry;
+	/** Whether it starts open. */
+	open: boolean;
+	/** The words its folded line shows: its first paragraph, or nothing when it has no words. */
+	snippet: string;
+}
+
+/** A thread's entries as its view lays them out, oldest first. */
+export function laidOut(thread: Thread): Laid[] {
+	return thread.entries.map((entry, i) => ({
+		entry,
+		open: startsOpen(entry, i === thread.entries.length - 1),
+		snippet: entry.body[0] ?? ''
+	}));
+}
+
 /** One line of an entry's understanding: a flag that is set, or a card it is on. */
 export type Understood =
 	| { kind: 'flag'; name: string; decidedBy: string }
