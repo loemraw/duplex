@@ -61,7 +61,7 @@ data, a new type of card or a new model is added by plugging it in.
 | Attribute | A named value on a card, concluded by the card from its entries. A card type defines which attributes its cards have. |
 | Flag | A model's judgment of what one entry is to the user: from a person, a receipt, a promotion, a sign-in code. An entry can have several. Flags are kept beside the entry, not in it, and are used to filter, never to hide. |
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
-| Role | A job done by a model, such as flagging what an entry is, filling a card's attributes or gathering entries into a card. |
+| Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
 | Configuration | A model together with its instructions and parameters. One configuration is assigned to each role, and it is the unit that is recorded, scored and compared. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
 | Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
@@ -258,6 +258,16 @@ data, a new type of card or a new model is added by plugging it in.
 - Each job a model does is a role with a fixed contract.
   - The contract says what the model is given and the shape of what it returns.
   - duplex depends on the contract, never on a particular model.
+- A role either classifies or extracts.
+  - A classification role answers one question that has a fixed set of answers, with a
+    probability for each.
+  - An extraction role fills values from what entries say.
+  - Flagging an entry and deciding which card it belongs on are classification.
+  - Filling a card's attributes is extraction.
+- A question that can be asked as a classification is asked as one.
+  - This keeps small, fast models usable for the jobs that run on every entry.
+- A classification answer below the role's threshold counts as not sure.
+  - An answer that is not sure sets no flag and puts no entry on a card.
 - Any model that fulfils a role's contract can be assigned to it by changing a setting.
   - The model can be local or cloud.
   - Each role has its own.
