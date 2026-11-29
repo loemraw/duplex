@@ -34,6 +34,21 @@ CREATE TABLE label (
 
 TABLES = NOTE + LABEL
 
+ROLLS_BACK = """
+CREATE TRIGGER note_rolls_back BEFORE INSERT ON note WHEN NEW.text = 'roll back'
+BEGIN SELECT RAISE(ROLLBACK, 'rolled back'); END;
+"""
+
+TONE = """
+CREATE TABLE tone (
+    id INTEGER NOT NULL,
+    name TEXT COLLATE NOCASE,
+    since INTEGER NOT NULL REFERENCES patch (id),
+    until INTEGER REFERENCES patch (id),
+    PRIMARY KEY (id, since)
+) STRICT;
+"""
+
 START = datetime(2026, 11, 28, 12, tzinfo=UTC)
 
 
@@ -150,6 +165,15 @@ def test_the_same_row_put_twice_in_one_block_is_written_once(
     ]
 
 
+def test_a_change_of_case_is_a_change_whatever_the_collation(tmp_path: Path) -> None:
+    with closing(Dataset(tmp_path, schema=SCHEMA + TONE)) as dataset:
+        for name in "blue", "Blue":
+            with dataset.patch(By.user()) as patch:
+                patch.put("tone", id=1, name=name)
+        assert patch.id == 2
+        assert [row["name"] for row in dataset.snapshot().rows("tone")] == ["Blue"]
+
+
 def test_a_block_that_fails_leaves_nothing_behind(tmp_path: Path, dataset: Dataset) -> None:
     with pytest.raises(Failure), dataset.patch(By.user()) as patch:
         patch.put("note", id=1, text="first")
@@ -180,6 +204,31 @@ def test_a_block_carries_on_after_a_put_that_fails(tmp_path: Path, dataset: Data
     assert read(tmp_path, "SELECT id, text, since, until FROM note WHERE 2 IN (since, until)") == [
         (2, "second", 2, None)
     ]
+
+
+def test_a_patch_whose_transaction_sqlite_rolled_back_is_lost(tmp_path: Path) -> None:
+    with closing(Dataset(tmp_path, schema=SCHEMA + NOTE + ROLLS_BACK)) as dataset:
+        with pytest.raises(RuntimeError, match="the patch is lost"):
+            with dataset.patch(By.user()) as patch:
+                patch.put("note", id=1, text="first")
+                with pytest.raises(sqlite3.IntegrityError):
+                    patch.put("note", id=2, text="roll back")
+                assert patch.id is None
+                patch.put("note", id=3, text="third")
+    assert read(tmp_path, "SELECT * FROM patch") == []
+    assert read(tmp_path, "SELECT * FROM note") == []
+
+
+def test_a_block_whose_transaction_sqlite_rolled_back_fails_at_its_end(tmp_path: Path) -> None:
+    with closing(Dataset(tmp_path, schema=SCHEMA + NOTE + ROLLS_BACK)) as dataset:
+        with pytest.raises(RuntimeError, match="the patch is lost"):
+            with dataset.patch(By.user()) as patch:
+                patch.put("note", id=1, text="first")
+                with pytest.raises(sqlite3.IntegrityError):
+                    patch.put("note", id=2, text="roll back")
+    assert patch.id is None
+    assert read(tmp_path, "SELECT * FROM patch") == []
+    assert read(tmp_path, "SELECT * FROM note") == []
 
 
 def test_a_patch_cannot_be_used_after_its_block_ends(dataset: Dataset) -> None:
@@ -362,6 +411,7 @@ def test_a_patch_changes_a_row_once(tmp_path: Path, dataset: Dataset) -> None:
     [
         pytest.param(lambda patch: patch.put("note", id=1, colour="red"), id="unknown column"),
         pytest.param(lambda patch: patch.put("note", text="first"), id="key column left out"),
+        pytest.param(lambda patch: patch.put("label", note=1), id="second key column left out"),
         pytest.param(lambda patch: patch.put("note", id=1, since=1), id="since given"),
         pytest.param(lambda patch: patch.remove("note", id=1, text="first"), id="remove by text"),
         pytest.param(lambda patch: patch.put("patch", id=1), id="put to patch"),
@@ -440,6 +490,10 @@ NEWER_PATCH = "INSERT INTO patch (at, by_kind) VALUES ('2026-11-28T12:00:03.000Z
             ["REPLACE INTO patch (id, at, by_kind) VALUES (1, '2000-01-01T00:00:00.000Z', 'user')"],
             id="replace a patch",
         ),
+        pytest.param(
+            ["INSERT INTO patch (id, at, by_kind) VALUES (-1, '2026-11-28T12:00:03.000Z', 'user')"],
+            id="number a patch below one",
+        ),
         pytest.param(["DELETE FROM patch WHERE id = 2"], id="delete a patch"),
     ],
 )
@@ -463,6 +517,17 @@ def test_the_database_refuses_to_rewrite_history_from_any_tool(
         with pytest.raises(sqlite3.IntegrityError):
             other.execute(refused)
         assert history() == kept
+
+
+def test_the_database_refuses_a_change_of_case_whatever_the_collation(tmp_path: Path) -> None:
+    with closing(Dataset(tmp_path, schema=SCHEMA + TONE)) as dataset:
+        for name in "blue", "Blue":
+            with dataset.patch(By.user()) as patch:
+                patch.put("tone", id=1, name=name)
+    with closing(sqlite3.connect(tmp_path / "duplex.db")) as other:
+        other.execute(NEWER_PATCH)
+        with pytest.raises(sqlite3.IntegrityError):
+            other.execute("UPDATE tone SET name = 'BLUE', until = 3 WHERE until IS NULL")
 
 
 def test_the_database_is_in_wal_mode(tmp_path: Path, dataset: Dataset) -> None:
@@ -521,6 +586,25 @@ def test_a_directory_made_with_a_different_schema_is_refused(
         assert notes(reopened.snapshot()) == [(1, "first")]
 
 
+def test_a_dataset_that_lost_a_guard_is_refused(tmp_path: Path, dataset: Dataset) -> None:
+    dataset.close()
+    with closing(sqlite3.connect(tmp_path / "duplex.db")) as other:
+        other.execute("DROP TRIGGER note_never_deleted")
+    with pytest.raises(DifferentSchema):
+        Dataset(tmp_path, schema=SCHEMA + TABLES)
+
+
+def test_statistics_made_by_another_tool_do_not_stop_the_dataset_opening(
+    tmp_path: Path, dataset: Dataset
+) -> None:
+    put(dataset, id=1, text="first")
+    dataset.close()
+    with closing(sqlite3.connect(tmp_path / "duplex.db")) as other:
+        other.execute("ANALYZE")
+    with closing(Dataset(tmp_path, schema=SCHEMA + TABLES)) as reopened:
+        assert notes(reopened.snapshot()) == [(1, "first")]
+
+
 @pytest.mark.parametrize(
     "table",
     [
@@ -556,7 +640,7 @@ def test_a_directory_made_with_a_different_schema_is_refused(
 def test_a_schema_with_a_table_that_keeps_no_history_is_refused(tmp_path: Path, table: str) -> None:
     with pytest.raises(ValueError, match="every table but patch keeps history"):
         Dataset(tmp_path, schema=SCHEMA + table)
-    assert read(tmp_path, "SELECT name FROM sqlite_master") == []
+    assert not (tmp_path / "duplex.db").exists()
 
 
 def test_the_definitions_stored_in_the_database_carry_their_comments(

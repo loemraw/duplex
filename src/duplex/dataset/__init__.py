@@ -4,9 +4,8 @@ DATASET.md says how its tables keep history and how to read them.
 """
 
 import sqlite3
-import zlib
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -16,6 +15,8 @@ from typing import Literal
 type Value = str | int | float | bytes | None
 
 SCHEMA = files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
+
+_LOST = "the patch is lost: SQLite rolled back its transaction"
 
 
 class DifferentSchema(Exception):
@@ -59,6 +60,9 @@ class Dataset:
         """Opens the dataset in a directory, and creates it with the schema if there is none."""
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / "duplex.db"
+        with closing(sqlite3.connect(":memory:")) as scratch:
+            _create(scratch, schema)
+            expected = _definitions(scratch)
         self._now = now
         self._tables: dict[str, _Table] = {}
         self._open: Patch | None = None
@@ -67,15 +71,12 @@ class Dataset:
             self._connection.row_factory = sqlite3.Row
             self._connection.execute("PRAGMA journal_mode = WAL")
             self._connection.execute("PRAGMA foreign_keys = ON")
-            fingerprint = zlib.crc32(schema.encode()) & 0x7FFFFFFF
             if self._is_empty():
                 self._connection.execute("BEGIN IMMEDIATE")
                 if self._is_empty():
-                    self._connection.executescript(schema)
-                    self._keep_history()
-                    self._connection.execute(f"PRAGMA user_version = {fingerprint}")
+                    _create(self._connection, schema)
                 self._connection.execute("COMMIT")
-            if self._connection.execute("PRAGMA user_version").fetchone()[0] != fingerprint:
+            if _definitions(self._connection) != expected:
                 raise DifferentSchema(f"{path} was made with a different schema")
         except BaseException:
             if self._connection.in_transaction:
@@ -94,6 +95,8 @@ class Dataset:
         self._open = patch
         try:
             yield patch
+            if not self._connection.in_transaction:
+                raise RuntimeError(_LOST)
             self._connection.execute("COMMIT")
         except BaseException:
             if self._connection.in_transaction:
@@ -128,22 +131,6 @@ class Dataset:
     def _is_empty(self) -> bool:
         count: int = self._connection.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]
         return count == 0
-
-    def _keep_history(self) -> None:
-        """Has the database guard the history of every table but patch."""
-        names = self._connection.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table'"
-            " AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name != 'patch'"
-        ).fetchall()
-        for (name,) in names:
-            table = _read_table(self._connection, name)
-            if table is None:
-                raise ValueError(
-                    f"{name}: every table but patch keeps history,"
-                    " with a NOT NULL primary key that ends with since"
-                )
-            for statement in _guards(table):
-                self._connection.execute(statement)
 
     def _table(self, name: str) -> _Table:
         if name not in self._tables:
@@ -200,13 +187,19 @@ class Patch:
     def _table(self, name: str) -> _Table:
         if self._made:
             raise RuntimeError("the patch is already made")
+        if not self._dataset._connection.in_transaction:
+            raise RuntimeError(_LOST)
         return self._dataset._table(name)
 
     def _current(
         self, table: _Table, key: dict[str, Value], values: list[Value] | None = None
     ) -> sqlite3.Row | None:
-        """Finds the since of the current row, and whether it holds the values if given."""
-        same = "" if values is None else f", {_matching(table.data)} AS same"
+        """Finds the since of the current row, and whether it holds the values if given.
+
+        The values are compared as stored, whatever a column's collation.
+        """
+        exact = " AND ".join(f"{_quote(column)} IS ? COLLATE BINARY" for column in table.data)
+        same = "" if values is None else f", {exact} AS same"
         current: sqlite3.Row | None = self._dataset._connection.execute(
             f"SELECT since{same} FROM {_quote(table.name)}"
             f" WHERE {_matching(table.key)} AND until IS NULL",
@@ -216,16 +209,22 @@ class Patch:
 
     @contextmanager
     def _whole(self) -> Iterator[None]:
-        """Undoes every write made in the block if the block fails."""
+        """Undoes every write made in the block if the block fails.
+
+        Some errors make SQLite roll back the whole transaction, and the patch with it.
+        """
         connection = self._dataset._connection
         before = self.id
         connection.execute("SAVEPOINT change")
         try:
             yield
         except BaseException:
-            connection.execute("ROLLBACK TO change")
-            connection.execute("RELEASE change")
-            self.id = before
+            if connection.in_transaction:
+                connection.execute("ROLLBACK TO change")
+                connection.execute("RELEASE change")
+                self.id = before
+            else:
+                self.id = None
             raise
         connection.execute("RELEASE change")
 
@@ -293,17 +292,44 @@ class _Table:
     """Every column but since and until, the key included."""
 
 
+def _create(connection: sqlite3.Connection, schema: str) -> None:
+    """Runs the schema, and has the database guard the history of every table but patch."""
+    connection.executescript(schema)
+    names = connection.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'"
+        " AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name != 'patch'"
+    ).fetchall()
+    for (name,) in names:
+        table = _read_table(connection, name)
+        if table is None:
+            raise ValueError(
+                f"{name}: every table but patch keeps history,"
+                " with a NOT NULL primary key that ends with since"
+            )
+        for statement in _guards(table):
+            connection.execute(statement)
+
+
+def _definitions(connection: sqlite3.Connection) -> list[tuple[str, ...]]:
+    """The definitions stored in a database, leaving out those SQLite makes itself."""
+    rows = connection.execute(
+        "SELECT type, name, tbl_name, sql FROM sqlite_master"
+        " WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY type, name"
+    )
+    return [tuple(row) for row in rows]
+
+
 def _read_table(connection: sqlite3.Connection, name: str) -> _Table | None:
     """Reads the columns of a table, or gives None unless it keeps history."""
     columns = connection.execute(
         'SELECT name, pk, "notnull" FROM pragma_table_info(?) ORDER BY cid', (name,)
     ).fetchall()
-    names = [column["name"] for column in columns]
-    primary = sorted((column for column in columns if column["pk"]), key=lambda c: c["pk"])
-    key = [column["name"] for column in primary]
+    names = [column for column, _, _ in columns]
+    primary = sorted((column for column in columns if column[1]), key=lambda column: column[1])
+    key = [column for column, _, _ in primary]
     if "since" not in names or "until" not in names or len(key) < 2 or key[-1] != "since":
         return None
-    if not all(column["notnull"] for column in primary):
+    if not all(notnull for _, _, notnull in primary):
         return None
     data = tuple(column for column in names if column not in ("since", "until"))
     return _Table(name, tuple(key[:-1]), data)
@@ -319,7 +345,8 @@ def _guards(table: _Table) -> list[str]:
     key = _names(map(_quote, table.key))
     same_key = " AND ".join(f"{_quote(column)} IS NEW.{_quote(column)}" for column in table.key)
     changed = " OR ".join(
-        f"NEW.{_quote(column)} IS NOT OLD.{_quote(column)}" for column in [*table.data, "since"]
+        f"NEW.{_quote(column)} IS NOT OLD.{_quote(column)} COLLATE BINARY"
+        for column in [*table.data, "since"]
     )
     newest = "(SELECT max(id) FROM patch)"
 
