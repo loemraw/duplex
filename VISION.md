@@ -13,9 +13,9 @@ WhatsApp and streams that are not communication at all (calendars, bank transact
 documents) follow as each is built. It keeps all of it as one dataset that can be queried.
 Models read that dataset and organize it into the things it is about: the airline's
 confirmation, the hotel's receipt and the group chat that planned the weekend become one
-trip. Everything is shown, each kind of thing in a view made for it, on a phone as well as
-on a desktop. What I would do in a source's own app I do here. A new source, a new kind of
-data, a new type of card or a new model is added by plugging it in.
+trip. Everything is shown, each type of entry in a view made for it, on a phone as well as
+on a desktop. What I would do in a source's own app I do here. A new source, a new entry
+type, a new card type or a new model is added by plugging it in.
 
 ## Principles
 
@@ -53,8 +53,8 @@ data, a new type of card or a new model is added by plugging it in.
 | Account | One login at a source: one mailbox, one phone number. A source can have several. |
 | Connector | The process that owns one source. It holds the source's credentials, reports what is in it and carries out actions on it. |
 | Entry | One thing a source reports: a message, a reaction, a transaction, a calendar event, a document. |
-| Kind | What an entry is. The kind decides an entry's fields, the view it opens in and the actions it supports. Mail and chat are kinds; so are transaction and calendar event. |
-| Field | A named value on an entry, stated by its source and read by code. A kind defines which fields its entries have. |
+| Entry type | The definition of one sort of entry, such as mail or chat. It states the fields its entries have, the view they open in and the actions they support. Transaction and calendar event are entry types too. |
+| Field | A named value on an entry, stated by its source and read by code. An entry type defines which fields its entries have. |
 | Thread | The source's own grouping of entries: an email thread, a chat. |
 | Handle | An address an entry is from or to: an email address, a phone number, a user id on a chat service. |
 | Contact | A person or organization the user deals with, across all of its handles. |
@@ -67,7 +67,7 @@ data, a new type of card or a new model is added by plugging it in.
 | Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role, and each is recorded and scored on its own. |
 | Instruction addition | Extra instructions for one model on one card type or flag, to help that model where it needs it. A card type or flag can have one for each model. It never changes what an attribute or a flag means. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive. |
-| Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
+| Version | An entry type or a card type as it stood at one point in its life: the fields or attributes it had. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
 | Dataset | Everything duplex keeps: entries, contacts, cards and flags, the user's corrections, and the patches that record every change. |
@@ -106,8 +106,8 @@ data, a new type of card or a new model is added by plugging it in.
 ### The dataset
 
 - Everything lives in one dataset with one documented schema.
-  - That covers entries of every kind, contacts, cards and the user's corrections.
-- Each kind has its own fields.
+  - That covers entries of every type, contacts, cards and the user's corrections.
+- Each entry type has its own fields.
   - A mail message has recipients and a subject; a transaction has an amount and a merchant.
   - Fields can be filtered and sorted on, not only searched as text.
 - One search bar finds anything.
@@ -131,7 +131,7 @@ data, a new type of card or a new model is added by plugging it in.
 
 ### Versions and history
 
-- A change to the fields of a kind or the attributes of a card type is a new numbered
+- A change to the fields of an entry type or the attributes of a card type is a new numbered
   version.
   - Every entry and card records the version it was made under.
   - A new model is not a new version, and neither is an instruction addition.
@@ -182,7 +182,8 @@ data, a new type of card or a new model is added by plugging it in.
 - A card fills its attributes from what its entries say.
   - A receipt's total, a booking's dates and a tracking number are read this way.
   - A model does the reading, and each attribute is traced back to its entry.
-- Entries about the same thing are gathered into one card, from any source and any kind.
+- Entries about the same thing are gathered into one card, from any source and of any entry
+  type.
   - A trip holds the airline's and the hotel's emails, the chat that planned it, the
     charges on the card and the calendar events.
 - Entries and cards are many to many.
@@ -232,15 +233,15 @@ data, a new type of card or a new model is added by plugging it in.
 
 - One interface shows everything from every source.
   - Nothing needs a model's approval to be seen.
-- Each kind opens in a view made for it.
+- Each entry type opens in a view made for it.
   - Mail gets a thread view with quoted text folded, original formatting and recipients.
   - Chat gets a timeline with reactions, replies and read state.
-- A kind's view spans every source and account of that kind.
+- An entry type's view spans every source and account that has entries of that type.
   - All mail accounts appear together.
   - The view can be narrowed to one.
 - Cards are a layer over the entries.
   - An entry shows the cards it is on.
-  - A card shows every entry it holds, each opening in the view of its own kind.
+  - A card shows every entry it holds, each opening in the view of its own entry type.
 - Everything exchanged with one contact, across sources, is in one place.
 - What lies ahead is shown by its own date.
 - A new entry shows up within seconds, without a reload.
@@ -272,9 +273,9 @@ data, a new type of card or a new model is added by plugging it in.
   - The user can archive an entry, which takes it out of the main view.
   - An archived entry is still found by search and stays on its cards.
 - The interface offers exactly the actions that are possible.
-  - A kind defines the actions that make sense for it.
+  - An entry type defines the actions that make sense for it.
   - A source declares which of them it can carry out.
-  - Some kinds have no actions.
+  - Some entry types have no actions.
 - Every action starts from an explicit user action in the interface.
   - No model, and no connector on its own, sends anything or changes anything in a source.
 - An action that may have reached the source is never retried automatically.
@@ -324,33 +325,33 @@ data, a new type of card or a new model is added by plugging it in.
   - An experiment changes nothing the user sees and touches no source.
   - Promoting a candidate means assigning it to the role.
 - The user chooses what a model outside their network may be given.
-  - The choice is by source and by kind.
+  - The choice is by source and by entry type.
   - The default is nothing.
 - A model is given entries and returns an answer.
   - It has no access to credentials, connectors or actions.
 
 ### Extension
 
-Four things can be added: a source, a kind, a card type and a model.
+Four things can be added: a source, an entry type, a card type and a model.
 
-- A source of an existing kind is a connector and nothing else.
+- A source of an existing entry type is a connector and nothing else.
   - Another mail provider is an example.
-  - It gets that kind's views, actions, search and understanding as they are.
-- A kind brings its fields, its view, its actions and how it reads to a model.
+  - It gets that entry type's views, actions, search and understanding as they are.
+- An entry type brings its fields, its view, its actions and how it reads to a model.
   - Transactions and calendar events are examples.
-  - Every source of that kind is then only a connector.
-  - The general shape of a kind is settled when the second kind is built, not before.
+  - Every source of that entry type is then only a connector.
+  - The general shape of an entry type is settled when the second one is built, not before.
 - A card type brings its attributes, what belongs on it and its view.
   - A subscription and a warranty are examples.
   - It applies from then on.
 - A model is added by setting it up, and changes no card type.
-- Adding a kind or a card type does not mean reworking what is already there.
+- Adding an entry type or a card type does not mean reworking what is already there.
 - Connectors talk to duplex only through one documented contract.
   - A connector can be written in any language.
   - It shares no code or storage with the rest of duplex.
   - A source's credentials never leave its connector.
 - The contract comes with a conformance suite that a new connector runs against.
-  - It also comes with a demo source that exercises every kind without a real account.
+  - It also comes with a demo source that exercises every entry type without a real account.
 
 ### Operation
 
