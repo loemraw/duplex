@@ -361,6 +361,10 @@ Four things can be added: a source, an entry type, a card type and a model.
   - It applies from then on.
 - A model is added by setting it up, and changes no card type.
 - Adding an entry type or a card type does not mean reworking what is already there.
+- Card types, flags, models and instruction additions are written as files of plain data.
+  - A change to one is made in its file and reviewed like code.
+  - The files are loaded into the dataset, so each change is still a patch and a snapshot
+    still shows it.
 - Connectors talk to duplex only through one documented contract.
   - A connector can be written in any language.
   - It shares no code or storage with the rest of duplex.

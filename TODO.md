@@ -25,6 +25,8 @@ Ideas to build later, in no order. `VISION.md` says what duplex is to become.
   - It is still never deleted.
 - Carry instruction additions forward when a card type gets a new version.
   - For now a new version starts without them, so each one is thought through again.
+- Edit card types, flags, models and instruction additions inside duplex.
+  - For now they are files, and an editor would write the same data.
 - Let a model prepare an action for the user to approve.
   - A drafted reply is an example.
   - This is set aside for now.
