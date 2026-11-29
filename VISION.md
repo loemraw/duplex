@@ -64,7 +64,7 @@ data, a new type of card or a new model is added by plugging it in.
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
 | Configuration | A model together with its instructions and parameters. One configuration is assigned to each role, and it is the unit that is recorded, scored and compared. |
-| Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
+| Action | Something the user asks duplex to do: send, react, mark read, archive, hide. |
 | Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
@@ -114,6 +114,8 @@ data, a new type of card or a new model is added by plugging it in.
 - Fields and attributes can be queried with a structured language such as SQL.
   - They can be counted, totalled and grouped, as in what I spent on travel this year.
   - Search comes first; structured queries follow it.
+  - The same value can sit on several cards, and it is up to the query not to count it
+    twice.
 - One person or organization is one contact, however many handles and sources they use.
   - duplex proposes which handles belong together.
   - The user confirms, merges and splits.
@@ -182,10 +184,15 @@ data, a new type of card or a new model is added by plugging it in.
 - Entries about the same thing are gathered into one card, from any source and any kind.
   - A trip holds the airline's and the hotel's emails, the chat that planned it, the
     charges on the card and the calendar events.
-- Each new entry is judged once, when it arrives.
-  - It joins an existing card, starts a new one, or neither.
+- Entries and cards are many to many.
+  - One entry can be on several cards, of different types or of the same type.
+  - A round-trip confirmation is on two flight cards and on a purchase card.
+- Each new entry is judged once, when it arrives, for each card type.
+  - It can join existing cards, start new ones, or neither.
   - The rule for what belongs on a card is part of the instructions, not of the version, and
     applies forward.
+- A card takes from an entry only what is about itself.
+  - Two flight cards read the same confirmation and fill different values.
 - Cards can contain cards.
   - A trip has its flights and its stay; a purchase has its shipment.
 - Each entry is flagged with what it is to the user.
@@ -195,8 +202,9 @@ data, a new type of card or a new model is added by plugging it in.
 - duplex says what is waiting on the user.
   - Examples are a message that needs a reply, a bill coming due and a trip coming up.
 - The user can change anything a model decided.
-  - That covers an attribute, a flag, which card an entry is on, whether two cards are one
+  - That covers an attribute, a flag, which cards an entry is on, whether two cards are one
     and whether a card should exist.
+  - Putting an entry on a card, or taking it off one, does not affect its other cards.
   - A correction is never overwritten by a model or an upgrade.
 - A model that is not sure leaves an attribute empty or an entry off a card.
   - It does not guess.
@@ -236,18 +244,22 @@ data, a new type of card or a new model is added by plugging it in.
   - Daily use does not require opening the other app.
   - It can start a conversation, reply, reply to all and forward.
   - It can react, edit, unsend, and open and send attachments.
-  - It can mark read and unread, archive, delete, star and mute.
+  - It can mark read and unread, archive, hide, star and mute.
 - What others see goes through the source.
   - That covers a send, a reply, a forward, a reaction, an edit and an unsend.
   - The connector carries it out, and it reaches the other side as if done in the source's
     own app.
 - Organizing is duplex's own.
-  - Read, archived, deleted, starred and muted are states duplex keeps.
+  - Read, archived, hidden, starred and muted are states duplex keeps.
+  - An entry's state is the same on every card it is on.
   - They hold in duplex whatever the source says.
   - duplex does not have to carry them back to the source or follow what the user does in
     the source's own app.
-  - Something the user deletes no longer appears anywhere in duplex except its history.
-  - Bringing it back is a new change, like any other fix.
+- An entry is never deleted.
+  - It is a fact: it happened.
+  - The user can hide an entry, which leaves it out of views and search unless hidden
+    entries are asked for.
+  - A hidden entry stays on its cards, and they keep what they read from it.
 - The interface offers exactly the actions that are possible.
   - A kind defines the actions that make sense for it.
   - A source declares which of them it can carry out.
@@ -268,8 +280,9 @@ data, a new type of card or a new model is added by plugging it in.
   - A classification role answers one question that has a fixed set of answers, with a
     probability for each.
   - An extraction role fills values from what entries say.
-  - Flagging an entry and deciding which card it belongs on are classification.
-  - Filling a card's attributes is extraction.
+  - Flagging an entry and deciding whether it belongs on a card are classification.
+  - Reading out each thing an entry reports, and filling a card's attributes, are
+    extraction.
 - A question that can be asked as a classification is asked as one.
   - This keeps small, fast models usable for the jobs that run on every entry.
 - A classification answer below the role's threshold counts as not sure.
@@ -337,7 +350,7 @@ Four things can be added: a source, a kind, a card type and a model.
 - More than one user, in-app login, or a hosted service.
 - A model that acts on its own, or that prepares an action for the user to approve.
 - Keeping a source's own app in step with duplex.
-  - What the user reads, archives or deletes here need not change there, and the other way
+  - What the user reads, archives or hides here need not change there, and the other way
     round.
 - Replacing a source.
   - Mail stays at its provider and chats stay in their service.
