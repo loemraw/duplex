@@ -18,6 +18,9 @@ This file holds only what an agent must know and could not find in the code or i
 - **Brief enough to review quickly.** There is no line limit: size a pull request by how
   long it takes to review. Work too large for one is split into a sequence, each complete
   on its own.
+- **The description is the commit message.** Pull requests are squash merged. The title and
+  description are written as the commit message they become: what changed and why. Anything
+  addressed to the reviewer goes in the conversation, not in the description.
 - **Plain names.** Requirements, rules, decisions and sections get short names that explain
   themselves, never codes such as `IN-4` or `R3`.
 - **New terms are proposed, not slipped in.** Use the terms `VISION.md` defines, with the
