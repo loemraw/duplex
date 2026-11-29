@@ -56,7 +56,7 @@
   --link-hover: light-dark(#0f3d78, #b9d5fb);
   --problem: light-dark(#b3261e, #ff9a8f);  /* something is not working */
   --added: light-dark(#1b6e37, #84d79b);    /* a value a patch would put in */
-  --mark: light-dark(#fff1a3, #5b4a00);     /* the words a search matched */
+  --mark: light-dark(#fff1a3, #4d3f00);     /* the words a search matched */
 
   /* Lines. Corners are square and nothing casts a shadow. */
   --rule: 1px solid var(--line);
@@ -83,6 +83,8 @@
 
 html {
   font-size: calc(var(--base-size) * var(--type-adjust, 1));
+  /* Whatever takes the keyboard is brought clear of a heading that stays in sight. */
+  scroll-padding-top: calc(var(--touch) + var(--space-2));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -561,10 +563,15 @@ nav a[aria-current] {
     padding-bottom: calc(var(--touch) + var(--space-5) + env(safe-area-inset-bottom));
   }
 
+  /* Whatever takes the keyboard is brought clear of the main links too. */
+  html {
+    scroll-padding-bottom: calc(var(--touch) + var(--space-5) + env(safe-area-inset-bottom));
+  }
+
   .site-nav {
     position: fixed;
     inset: auto 0 0;
-    z-index: 2;
+    z-index: 3;
     flex-wrap: nowrap;
     justify-content: space-around;
     column-gap: 0;
@@ -575,15 +582,6 @@ nav a[aria-current] {
 
   .site-nav a {
     padding: 0 var(--space-1);
-  }
-
-  /* Any other row of links stays on one line and scrolls sideways. */
-  nav:not(.site-nav) {
-    flex-wrap: nowrap;
-    margin: 0 -5px;
-    padding: 5px;
-    overflow-x: auto;
-    white-space: nowrap;
   }
 
   .site .search {
@@ -693,8 +691,12 @@ h1 + .meta {
   grid-area: who;
 }
 
+/* The title is cut off where it runs out of room. The padding, taken back by the margin,
+   leaves room inside the cut for the outline of the link. */
 .rows .what {
   grid-area: what;
+  margin: -5px;
+  padding: 5px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -755,7 +757,7 @@ h1 + .meta {
 .group {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   margin: var(--space-4) 0 0;
   padding: var(--space-2) 0;
   border-bottom: var(--rule-strong);
@@ -929,6 +931,10 @@ h1 + .meta {
 
 .entry > :not(summary) {
   margin-left: calc(1rem + var(--space-2));
+}
+
+.entry > .meta {
+  margin-bottom: var(--space-3);
 }
 
 .entry > :last-child:not(summary) {
