@@ -45,14 +45,16 @@ data, a new type of card or a new model is added by plugging it in.
 | Source | An external service or data stream: an email account, WhatsApp, a bank, a calendar. |
 | Connector | The process that owns one source. It holds the source's credentials, reports what is in it and carries out actions on it. |
 | Entry | One thing a source reports: a message, a reaction, a transaction, a calendar event, a document. |
-| Kind | What an entry is. The kind decides an entry's attributes, the view it opens in and the actions it supports. Mail and chat are kinds; so are transaction and calendar event. |
+| Kind | What an entry is. The kind decides an entry's fields, the view it opens in and the actions it supports. Mail and chat are kinds; so are transaction and calendar event. |
 | Thread | The source's own grouping of entries: an email thread, a chat. |
 | Handle | An address an entry is from or to: an email address, a phone number, an account id. |
 | Contact | A person or organization the user deals with, across all of its handles. |
 | Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, attributes and a link to every entry it was built from. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
 | Role | A job done by a model, such as marking what an entry is, filling a card's attributes or gathering entries into a card. |
-| Version | The definition of a kind or a card type at one point in its life: the attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
+| Field | A named value on an entry, stated by its source and read by code. A kind defines which fields its entries have. |
+| Attribute | A named value on a card, concluded by the card from its entries. A card type defines which attributes its cards have. |
+| Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
 
 ## Requirements
@@ -75,8 +77,8 @@ data, a new type of card or a new model is added by plugging it in.
   that reaches duplex like any other entry.
 - **Connectors report, they do not judge.** A connector says what an entry is and who it is
   from. It never decides what matters.
-- **Entries are facts.** An entry's attributes are what its source states outright: who
-  sent it, to whom, when, a transaction's amount. They are read by code, the same way every
+- **Entries are facts.** An entry's fields are what its source states outright: who sent
+  it, to whom, when, a transaction's amount. They are read by code, the same way every
   time. No model writes to an entry.
 - **Provenance.** Every entry records the source and account it came from and when.
 - **Sources are independent.** A source that is offline, broken or absent affects only
@@ -86,15 +88,16 @@ data, a new type of card or a new model is added by plugging it in.
 
 - **One store.** Entries of every kind, contacts, cards and the user's corrections live in
   one dataset with one documented schema.
-- **Typed attributes.** Each kind has its own attributes (a mail message has recipients and
-  a subject, a transaction has an amount and a merchant). They can be filtered and sorted
-  on, not only searched as text.
+- **Typed fields.** Each kind has its own fields (a mail message has recipients and a
+  subject, a transaction has an amount and a merchant). They can be filtered and sorted on,
+  not only searched as text.
 - **Search.** One search bar finds anything. It is a fuzzy search across entries of every
-  kind, attachments, contacts and cards, narrowed by filters on their attributes: source,
-  kind, contact, date.
-- **Structured queries.** The attributes of every kind are held so that they can be queried
-  with a structured language such as SQL: counted, totalled and grouped, as in what I spent
-  on travel this year. Search comes first; structured queries follow it.
+  kind, attachments, contacts and cards, narrowed by filters on their fields and
+  attributes: source, kind, contact, date.
+- **Structured queries.** The fields of every kind and the attributes of every card type
+  are held so that they can be queried with a structured language such as SQL: counted,
+  totalled and grouped, as in what I spent on travel this year. Search comes first;
+  structured queries follow it.
 - **Contacts.** One person or organization is one contact, however many handles and sources
   they reach the user through. duplex proposes which handles belong together; the user
   confirms, merges and splits.
@@ -108,18 +111,18 @@ data, a new type of card or a new model is added by plugging it in.
 
 ### Versions and history
 
-- **Kinds and card types have versions.** When the attributes of a kind or a card type
-  change, that is a new numbered version. Every entry and every card records the version it
-  was made under. A new model or new instructions is not a new version.
-- **An attribute keeps its name and meaning.** A version can add attributes and remove
+- **Kinds and card types have versions.** When the fields of a kind or the attributes of a
+  card type change, that is a new numbered version. Every entry and every card records the
+  version it was made under. A new model or new instructions is not a new version.
+- **Names and meanings never change.** A version can add fields or attributes and remove
   them. It never renames one or changes what it means, so a name means the same thing in
-  every version that has it, and a query over an attribute covers exactly those versions.
-- **Display names are separate.** The interface shows each attribute under a display name.
-  Changing a display name changes it everywhere in the interface and nothing in the data,
-  and is not a new version.
+  every version that has it, and a query over it covers exactly those versions.
+- **Display names are separate.** The interface shows each field and attribute under a
+  display name. Changing a display name changes it everywhere in the interface and nothing
+  in the data, and is not a new version.
 - **Old versions keep working.** An entry or card on an older version stays valid. It is
-  shown, searched, counted and acted on like any other, by the attributes it has. It does
-  not show attributes that came later, and it says that it can be upgraded.
+  shown, searched, counted and acted on like any other, by the fields or attributes it has.
+  It does not show ones that came later, and it says that it can be upgraded.
 - **A card understands its entries under its own version.** A card looks for the attributes
   its own version has, and no others, in entries of any version. It keeps itself current as
   new entries join it, without moving to a newer version.
@@ -127,11 +130,11 @@ data, a new type of card or a new model is added by plugging it in.
   upgrades one entry or one card at a time. An upgraded card understands its entries again
   under the newest version. An upgraded entry has its original form read again by code;
   what the original form does not hold stays missing.
-- **An entry upgrade is checked.** It fills the new attributes and leaves the existing ones
+- **An entry upgrade is checked.** It fills the new fields and leaves the existing ones
   as they were. Any existing value it would alter is shown to the user before it is applied.
-- **Gaps are shown as gaps.** An attribute that was never looked for is distinct from one
-  that was looked for and not found. A list, a count, a total or any value computed from
-  several entries or cards says what it left out for lacking an attribute.
+- **Gaps are shown as gaps.** A field or attribute that was never looked for is distinct
+  from one that was looked for and not found. A list, a count, a total or any value
+  computed from several entries or cards says what it left out for lacking one.
 - **Every change is a patch.** Whatever changes the dataset is recorded as a patch: what it
   changed, from what to what, by whom (the user, a connector, or a model and its
   configuration) and when. Everything one step changes is one patch.
@@ -243,8 +246,8 @@ the second kind is built, not before.
 - **A source of an existing kind** (another mail provider, another chat service): a
   connector and nothing else. It gets that kind's views, actions, search and understanding
   as they are.
-- **A kind** (transactions, calendar events): its attributes, its view, its actions and how
-  it reads to a model. Every source of that kind is then only a connector.
+- **A kind** (transactions, calendar events): its fields, its view, its actions and how it
+  reads to a model. Every source of that kind is then only a connector.
 - **A card type** (a subscription, a warranty): its attributes, what belongs on it and its
   view. It applies from then on.
 - **A model**: a configuration.
