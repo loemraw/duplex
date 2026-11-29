@@ -16,7 +16,7 @@ type Value = str | int | float | bytes | None
 
 SCHEMA = files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
 
-_LOST = "the patch is lost: SQLite rolled back its transaction"
+_LOST = "the patch is lost: its transaction was rolled back"
 
 
 class DifferentSchema(Exception):
@@ -95,7 +95,7 @@ class Dataset:
         self._open = patch
         try:
             yield patch
-            if not self._connection.in_transaction:
+            if patch._lost or not self._connection.in_transaction:
                 raise RuntimeError(_LOST)
             self._connection.execute("COMMIT")
         except BaseException:
@@ -152,6 +152,7 @@ class Patch:
         self._dataset = dataset
         self._by = by
         self._made = False
+        self._lost = False
 
     def put(self, table: str, **row: Value) -> None:
         """States the whole row for one thing; a column left out is empty."""
@@ -187,7 +188,7 @@ class Patch:
     def _table(self, name: str) -> _Table:
         if self._made:
             raise RuntimeError("the patch is already made")
-        if not self._dataset._connection.in_transaction:
+        if self._lost or not self._dataset._connection.in_transaction:
             raise RuntimeError(_LOST)
         return self._dataset._table(name)
 
@@ -211,23 +212,26 @@ class Patch:
     def _whole(self) -> Iterator[None]:
         """Undoes every write made in the block if the block fails.
 
-        Some errors make SQLite roll back the whole transaction, and the patch with it.
-        Ending the savepoint is assumed not to fail, so nothing may interrupt the connection.
+        The patch is lost when the writes cannot be undone on their own: SQLite has rolled
+        back the whole transaction, or undoing them fails as well.
         """
         connection = self._dataset._connection
         before = self.id
         connection.execute("SAVEPOINT change")
         try:
             yield
+            connection.execute("RELEASE change")
         except BaseException:
-            if connection.in_transaction:
+            try:
                 connection.execute("ROLLBACK TO change")
                 connection.execute("RELEASE change")
                 self.id = before
-            else:
+            except sqlite3.Error:
+                self._lost = True
                 self.id = None
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
             raise
-        connection.execute("RELEASE change")
 
     def _replace(self, table: _Table, key: dict[str, Value], current: sqlite3.Row | None) -> None:
         """Records the patch, and sets until on the current row if there is one."""
