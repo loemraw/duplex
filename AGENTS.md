@@ -23,6 +23,15 @@ This file holds only what an agent must know and could not find in the code or i
   - The title and description are written as the commit message they become: what changed
     and why.
   - Anything addressed to the reviewer goes in the conversation, not in the description.
+  - A change asked for in review is added as a new commit. The branch is not amended or
+    force-pushed.
+- The repository is public.
+  - Nothing personal goes into a commit, a test fixture or a pull request: no real messages,
+    addresses, names or credentials.
+  - Test data is invented.
+- `VISION.md` changes only with the user's agreement.
+  - Propose the change and its wording first, and write it in once the user agrees.
+  - A change to the vision is its own pull request.
 - Agent instructions live in `AGENTS.md` only.
   - Do not add `CLAUDE.md` files; their presence stops this file from loading.
 
