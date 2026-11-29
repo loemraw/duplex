@@ -108,7 +108,7 @@ class Dataset:
             self._open = None
 
     def snapshot(self, at: int | datetime | None = None) -> Snapshot:
-        """The dataset once patch `at` was made, at the last patch made by time `at`, or now.
+        """The dataset as it stood at a patch, at a point in time, or now if `at` is left out.
 
         A patch whose block is still open is not made yet, and no snapshot includes it.
         """
@@ -195,7 +195,7 @@ class Patch:
     def _current(
         self, table: _Table, key: dict[str, Value], values: list[Value] | None = None
     ) -> sqlite3.Row | None:
-        """Finds the since of the current row, and whether it holds the values if given.
+        """Finds the current row for a key, and whether it already holds the values, if given.
 
         The values are compared as stored, whatever a column's collation.
         """
@@ -299,7 +299,7 @@ class _Table:
 
 
 def _create(connection: sqlite3.Connection, schema: str) -> None:
-    """Runs the schema, and has the database guard the history of every table but patch."""
+    """Runs the schema, then adds the guards to every table but patch."""
     connection.executescript(schema)
     names = connection.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'"
@@ -326,7 +326,7 @@ def _definitions(connection: sqlite3.Connection) -> list[tuple[str, ...]]:
 
 
 def _read_table(connection: sqlite3.Connection, name: str) -> _Table | None:
-    """Reads the columns of a table, or gives None unless it keeps history."""
+    """Reads a table's columns. Returns None if the table does not keep history."""
     columns = connection.execute(
         'SELECT name, pk, "notnull" FROM pragma_table_info(?) ORDER BY cid', (name,)
     ).fetchall()
@@ -389,7 +389,7 @@ def _names(names: Iterable[str]) -> str:
 
 
 def _matching(columns: Iterable[str]) -> str:
-    """A condition that each column IS its parameter."""
+    """An SQL condition that compares each column with a parameter, using IS."""
     return " AND ".join(f"{_quote(column)} IS ?" for column in columns)
 
 
