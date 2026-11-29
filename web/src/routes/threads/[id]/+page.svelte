@@ -13,8 +13,8 @@
 		offered,
 		openStates,
 		threadFacts,
-		understanding,
-		unreadIn
+		toMarkRead,
+		understanding
 	} from '#lib/thread.ts';
 	import type { Offered } from '#lib/thread.ts';
 	import { count, dayAndTime, list } from '#lib/words.ts';
@@ -60,14 +60,12 @@
 		openedFor = shown.id;
 	});
 
-	// Showing a thread marks its unread entries read, once for each showing of that thread.
-	let markedRead: string | null = null;
+	// Showing a thread marks its unread entries read, once for each time it comes onto the page.
+	let shown: string | null = null;
 	$effect(() => {
-		const id = thread.id;
-		const unread = unreadIn(thread);
-		if (unread.length === 0 || markedRead === id) return;
-		markedRead = id;
-		void markRead(unread);
+		const entries = toMarkRead(thread, shown);
+		shown = thread.id;
+		if (entries.length > 0) void markRead(entries);
 	});
 
 	async function markRead(entries: string[]) {

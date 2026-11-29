@@ -10,6 +10,7 @@ import {
 	offered,
 	startsOpen,
 	threadFacts,
+	toMarkRead,
 	understanding,
 	unreadIn
 } from './thread.ts';
@@ -262,5 +263,32 @@ describe('threadFacts', () => {
 		]);
 		const single = await thread('t-bill');
 		expect(single && threadFacts(single)).toEqual([{ kind: 'text', text: 'Mail' }]);
+	});
+});
+
+describe('toMarkRead', () => {
+	it('marks the unread entries of a thread that has just come onto the page', async () => {
+		expect(toMarkRead(await dinner(), null)).toEqual(['e1']);
+		expect(toMarkRead(await dinner(), 't-packing')).toEqual(['e1']);
+	});
+
+	it('marks nothing when the thread has nothing unread', async () => {
+		const packing = await thread('t-packing');
+		expect(packing && toMarkRead(packing, null)).toEqual([]);
+	});
+
+	it('leaves alone a thread the reader marked unread while staying on it', async () => {
+		// The thread was read when it came onto the page, then its newest entry was marked unread.
+		const packing = await thread('t-packing');
+		if (!packing) throw new Error('no packing thread');
+		const marked: Thread = {
+			...packing,
+			entries: packing.entries.map((e, i) => (i === packing.entries.length - 1 ? { ...e, unread: true } : e))
+		};
+		expect(toMarkRead(marked, 't-packing')).toEqual([]);
+	});
+
+	it('leaves alone a thread that was unread when it came, on a later load', async () => {
+		expect(toMarkRead(await dinner(), 't-dinner')).toEqual([]);
 	});
 });
