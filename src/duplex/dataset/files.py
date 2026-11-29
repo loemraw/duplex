@@ -33,7 +33,7 @@ class Files:
         if not path.is_file():
             part = path.with_name(f"{name}.{secrets.token_hex(8)}.part")
             try:
-                with open(part, "xb", opener=_read_only) as file:
+                with open(part, "xb", opener=_create_read_only) as file:
                     file.write(content)
                     file.flush()
                     os.fsync(file.fileno())
@@ -70,8 +70,12 @@ class Files:
         return self._directory / name[:2] / name
 
 
-def _read_only(path: str, flags: int) -> int:
-    """Opens a new file that only this descriptor can write to."""
+def _create_read_only(path: str, flags: int) -> int:
+    """Creates a file with read-only permissions, and returns a descriptor that can write to it.
+
+    The permissions apply to every later open, so the file is written through this descriptor
+    alone.
+    """
     return os.open(path, flags, 0o444)
 
 
