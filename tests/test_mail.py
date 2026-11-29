@@ -2,8 +2,10 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from email.message import EmailMessage
 from email.parser import BytesParser
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -63,6 +65,9 @@ def test_a_messages_fields_are_read_from_its_headers() -> None:
         (b"Subject:", None),
         (b"Subject:    ", None),
         (b"Date: Sat, 28 Nov 2026 14:21:03 +0000", None),
+        (b"Subject: hi   ", "hi"),
+        (b"Subject: " + b"a" * 10_000, "a" * 10_000),
+        (b"Subject: " + b"a" * 10_001, None),
     ],
 )
 def test_a_subject_is_read_as_text(headers: bytes, subject: str | None) -> None:
@@ -76,11 +81,30 @@ def test_a_subject_is_read_as_text(headers: bytes, subject: str | None) -> None:
         (b"Sat, 28 Nov 2026 14:21:03 -0500", "2026-11-28T19:21:03.000Z"),
         (b"Sat, 28 Nov 2026 14:21:03 +0000", "2026-11-28T14:21:03.000Z"),
         (b"Sat, 28 Nov 2026 14:21:03 -0000", "2026-11-28T14:21:03.000Z"),
-        (b"Sat, 28 Nov 2026 14:21:03", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03", None),
         (b"28 Nov 26 14:21 EST", "2026-11-28T19:21:00.000Z"),
         (b"yesterday at noon", None),
         (b"", None),
         (b"Fri, 31 Dec 9999 23:59:59 -1200", None),
+        (b"Sat, 28 Nov 2026 14:21:03 -0500 (EST)", "2026-11-28T19:21:03.000Z"),
+        (b"Sat, 28 Nov 2026\r\n 14:21:03 -0500", "2026-11-28T19:21:03.000Z"),
+        (b"28 nov 2026 14:21:03 gmt", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 UTC", "2026-11-28T14:21:03.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 +0530", "2026-11-28T08:51:03.000Z"),
+        (b"28 Nov 68 14:21 GMT", "1968-11-28T14:21:00.000Z"),
+        (b"Sat, 1 Jan 100 00:00:00 -0500", "2000-01-01T05:00:00.000Z"),
+        (b"Sat, 28 Nov 2026 14:21:03 +05:30", None),
+        (b"Tue, 10 Mar 2026 10:23:45 GMT+01:00", None),
+        (b"Sat, 28 Nov 2026 2:21:03 PM -0500", None),
+        (b"Sat, 28 Nov 2026 14:21:03 +05", None),
+        (b"Sat, 28 Nov 2026 14:21:03 +0099", None),
+        (b"Sat, 28 Nov 2026 14:21:03 +2400", None),
+        (b"Sat, 28 Nov 2026 14:21:03 CEST", None),
+        (b"Mon Jan  3 10:00:00 CET 2005", None),
+        (b"Sat, 31 Feb 2026 14:21:03 +0000", None),
+        (b"Sat, 28 Nov 2026 14:21:60 +0000", None),
+        (b"Sat, 28 Foo 2026 14:21:03 +0000", None),
+        (b"Sat, 28 Nov 2026 14:21:03 +0000 " + b"(x)" * 4_000, None),
     ],
 )
 def test_the_time_a_message_was_sent_is_read_in_utc(date: bytes, sent: str | None) -> None:
@@ -101,6 +125,16 @@ def test_a_message_without_a_date_has_no_sent_time() -> None:
         (b"   <a1@example.com>  ", "a1@example.com"),
         (b"<>", None),
         (b"", None),
+        (b"<abc@example.com:8080>", "abc@example.com:8080"),
+        (b"<abc@def@example.com>", "abc@def@example.com"),
+        (b"<a b@example.com>", "a b@example.com"),
+        (b"<abc,def@example.com>", "abc,def@example.com"),
+        (b"<abc@example.com", "<abc@example.com"),
+        (b"abc   ", "abc"),
+        (b"<a@b.example> (see <c@d.example>)", "a@b.example"),
+        (b"<caf\xe9@example.com>", "caf\ufffd@example.com"),
+        ("<grüße@example.com>".encode(), "grüße@example.com"),
+        (b"<" + b"a." * 50_000 + b"@b.example>", None),
     ],
 )
 def test_a_message_id_is_read_without_its_angle_brackets(
@@ -113,6 +147,28 @@ def test_a_message_id_is_read_without_its_angle_brackets(
 @pytest.mark.parametrize("original", [b"", b"\r\njust a body", bytes(range(256))])
 def test_a_message_that_states_nothing_has_no_fields(original: bytes) -> None:
     assert mail.read(original) == NOTHING
+
+
+def test_only_the_headers_of_a_message_are_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    parsed: list[int] = []
+    parsebytes = BytesParser.parsebytes
+
+    def record(self: BytesParser[EmailMessage], text: bytes, headersonly: bool = False) -> Any:
+        parsed.append(len(text))
+        return parsebytes(self, text, headersonly=headersonly)
+
+    monkeypatch.setattr(BytesParser, "parsebytes", record)
+    headers = MESSAGE[: MESSAGE.index(b"\r\n\r\n") + 4]
+    assert mail.read(MESSAGE + b"x" * 1_000_000)["subject"] == "Your flight to Lisbon"
+    assert parsed == [len(headers)]
+
+
+def test_a_message_with_bare_line_feeds_is_read() -> None:
+    assert mail.read(MESSAGE.replace(b"\r\n", b"\n")) == {
+        "message_id": "trip-42@example.com",
+        "sent": "2026-11-28T19:21:03.000Z",
+        "subject": "Your flight to Lisbon",
+    }
 
 
 def test_a_field_that_cannot_be_read_leaves_the_others_as_read() -> None:
@@ -199,4 +255,24 @@ def test_fields_that_were_read_before_stay_as_they_are(dataset: Dataset) -> None
     assert take(dataset) == 1
     (row,) = dataset.snapshot().rows("mail")
     assert (row["subject"], row["message_id"], row["since"]) == ("Read earlier", None, 1)
+    assert dataset.snapshot().patch == 1
+
+
+def test_a_known_message_reported_with_another_original_form_is_refused(dataset: Dataset) -> None:
+    take(dataset)
+    with pytest.raises(ValueError, match="reported before as a different entry"):
+        take(dataset, MESSAGE.replace(b"Lisbon", b"Porto"))
+    (row,) = dataset.snapshot().rows("mail")
+    assert (row["subject"], row["since"]) == ("Your flight to Lisbon", 1)
+    assert dataset.snapshot().patch == 1
+
+
+def test_fields_read_under_an_earlier_version_stay_as_they_are(
+    dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    take(dataset)
+    monkeypatch.setattr(mail, "VERSION", 2)
+    assert take(dataset) == 1
+    (row,) = dataset.snapshot().rows("mail")
+    assert (row["version"], row["since"]) == (1, 1)
     assert dataset.snapshot().patch == 1

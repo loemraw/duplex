@@ -5,9 +5,8 @@ DATASET.md says how the fields are laid out.
 
 import re
 from collections.abc import Callable
-from datetime import UTC
+from datetime import datetime, timedelta, timezone
 from email import policy
-from email.headerregistry import DateHeader
 from email.message import EmailMessage
 from email.parser import BytesParser
 
@@ -16,6 +15,32 @@ from duplex.dataset import Dataset, Patch, Value, timestamp
 
 VERSION = 1
 """The newest version of the mail entry type."""
+
+_LONGEST = 10_000
+"""The most characters a header can state and still be read: a longer one takes too long."""
+
+_HEADERS_END = re.compile(rb"\r?\n\r?\n")
+_COMMENT = re.compile(r"\([^()]*\)")
+_DATE = re.compile(
+    r"(?:[A-Za-z]{3}\s*,)?\s*(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2,4})"
+    r"\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([+-]\d{4}|[A-Za-z]+)"
+)
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_ZONES = {
+    "UT": 0,
+    "UTC": 0,
+    "GMT": 0,
+    "Z": 0,
+    "EST": -5,
+    "EDT": -4,
+    "CST": -6,
+    "CDT": -5,
+    "MST": -7,
+    "MDT": -6,
+    "PST": -8,
+    "PDT": -7,
+}
+"""The zone names a date can state, with the hours each is ahead of UTC."""
 
 
 def take_in(
@@ -46,15 +71,17 @@ def read(original: bytes) -> dict[str, Value]:
 
     A field that the message does not state, or states in a way that cannot be read, is None.
     """
+    end = _HEADERS_END.search(original)
+    headers = original if end is None else original[: end.end()]
     try:
-        message = BytesParser(policy=policy.default).parsebytes(original, headersonly=True)
+        message = BytesParser(policy=policy.default).parsebytes(headers, headersonly=True)
     except Exception:
         message = EmailMessage()  # Read as a message that states nothing.
     return {field: _attempt(reader, message) for field, reader in _READERS.items()}
 
 
 def _attempt(reader: Callable[[EmailMessage], Value], message: EmailMessage) -> Value:
-    """Reads one field, or None when the parser fails on what the message states."""
+    """Reads one field, or None when reading fails on what the message states."""
     try:
         return reader(message)
     except Exception:
@@ -62,32 +89,71 @@ def _attempt(reader: Callable[[EmailMessage], Value], message: EmailMessage) -> 
 
 
 def _message_id(message: EmailMessage) -> str | None:
-    stated = _text(message["message-id"])
+    stated = _stated(message, "message-id")
     if stated is None:
         return None
     bracketed = re.search(r"<([^<>]*)>", stated)
-    return _text(bracketed[1]) if bracketed else stated
+    return (bracketed[1].strip() or None) if bracketed else stated
 
 
 def _sent(message: EmailMessage) -> str | None:
-    stated = message["date"]
-    if not isinstance(stated, DateHeader) or stated.datetime is None:
+    stated = _stated(message, "date")
+    date = None if stated is None else _DATE.fullmatch(_COMMENT.sub(" ", stated).strip())
+    if date is None:
         return None
-    moment = stated.datetime
-    if moment.tzinfo is None:  # The message gives no zone, which is read as UTC.
-        moment = moment.replace(tzinfo=UTC)
+    day, month, year, hour, minute, second, zone = date.groups()
+    offset = _offset(zone)
+    if offset is None or month.lower() not in _MONTHS:
+        return None
+    moment = datetime(
+        _year(year),
+        _MONTHS.index(month.lower()) + 1,
+        int(day),
+        int(hour),
+        int(minute),
+        int(second or 0),
+        tzinfo=timezone(offset),
+    )
     return timestamp(moment)
 
 
 def _subject(message: EmailMessage) -> str | None:
-    return _text(message["subject"])
-
-
-def _text(stated: object) -> str | None:
-    """What a header states as text, or None if the header is absent or empty."""
-    if stated is None:
+    if _stated(message, "subject") is None:
         return None
-    return str(stated).strip() or None
+    return str(message["subject"]).strip() or None
+
+
+def _stated(message: EmailMessage, header: str) -> str | None:
+    """What the first header of a name states, as it is written, on one line.
+
+    None if the message has no such header, or the header is empty or too long to read.
+    """
+    for name, value in message.raw_items():
+        if name.lower() == header:
+            if len(value) > _LONGEST:
+                return None
+            text = str(value).encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+            return " ".join(text.split()) or None
+    return None
+
+
+def _year(stated: str) -> int:
+    """The year a date states: two digits are 1950 to 2049, and three count from 1900."""
+    year = int(stated)
+    if len(stated) == 2:
+        return year + (2000 if year < 50 else 1900)
+    return year + 1900 if len(stated) == 3 else year
+
+
+def _offset(zone: str) -> timedelta | None:
+    """How far ahead of UTC a zone is, or None if it is not an offset or a name in _ZONES."""
+    if zone[0] in "+-":
+        hours, minutes = int(zone[1:3]), int(zone[3:])
+        if hours > 23 or minutes > 59:
+            return None
+        return timedelta(hours=hours, minutes=minutes) * (-1 if zone[0] == "-" else 1)
+    ahead = _ZONES.get(zone.upper())
+    return None if ahead is None else timedelta(hours=ahead)
 
 
 _READERS: dict[str, Callable[[EmailMessage], Value]] = {
