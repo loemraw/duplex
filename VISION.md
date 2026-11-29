@@ -248,9 +248,6 @@ type, a new card type or a new model is added by plugging it in.
 - Each entry type opens in a view made for it.
   - Mail gets a thread view with quoted text folded, original formatting and recipients.
   - Chat gets a timeline with reactions, replies and read state.
-- An entry type's view spans every source and account that has entries of that type.
-  - All mail accounts appear together.
-  - The view can be narrowed to one.
 - Cards are a layer over the entries.
   - An entry shows the cards it is on.
   - A card shows every entry it holds, each opening in the view of its own entry type.
