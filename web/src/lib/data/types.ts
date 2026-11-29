@@ -37,6 +37,7 @@ export interface EntryRow {
 	unread: boolean;
 	starred: boolean;
 	archived: boolean;
+	muted: boolean;
 	/** How many entries the thread holds. 1 for an entry that stands alone. */
 	inThread: number;
 	attachments: number;
@@ -95,6 +96,9 @@ export interface ThreadEntry {
 	quoted: string[];
 	attachments: Attachment[];
 	unread: boolean;
+	starred: boolean;
+	archived: boolean;
+	muted: boolean;
 	flags: EntryFlag[];
 	cards: EntryCard[];
 }
@@ -109,6 +113,31 @@ export interface Thread {
 	/** Oldest first. */
 	entries: ThreadEntry[];
 }
+
+/** A way of organizing entries. Read, archived, starred and muted are states duplex keeps. */
+export type Organize =
+	| 'archive'
+	| 'unarchive'
+	| 'star'
+	| 'unstar'
+	| 'mute'
+	| 'unmute'
+	| 'mark-read'
+	| 'mark-unread';
+
+/**
+ * Something the user asks duplex to do. It carries its own id, so that it is applied once
+ * however often it is delivered.
+ */
+export interface Action {
+	id: string;
+	kind: Organize;
+	/** The entries it applies to. */
+	entries: string[];
+}
+
+/** How an action ended. */
+export type Outcome = { kind: 'done' } | { kind: 'failed'; why: string };
 
 /** What is not working or is behind. */
 export interface Status {

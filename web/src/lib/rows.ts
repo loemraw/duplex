@@ -34,6 +34,7 @@ export function facts(row: EntryRow): Fact[] {
 	}
 	for (const flag of row.flags) list.push({ kind: 'flag', name: flag.name });
 	if (row.starred) list.push({ kind: 'text', text: 'Starred' });
+	if (row.muted) list.push({ kind: 'text', text: 'Muted' });
 	for (const card of row.cards) {
 		list.push({ kind: 'card', text: `${card.type}: ${card.title}`, href: `/cards/${card.id}` });
 	}
