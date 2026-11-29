@@ -6,7 +6,7 @@
 		who,
 		snippet,
 		when,
-		open = $bindable(false),
+		open = $bindable(),
 		children
 	}: {
 		/** Who it is from. */
@@ -15,7 +15,8 @@
 		snippet: string;
 		/** When it arrived: the moment, and the words shown for it. */
 		when: { datetime: string; text: string };
-		open?: boolean;
+		/** Whether it is open. Left out, it starts folded. */
+		open?: boolean | undefined;
 		/** What is shown once it is open. */
 		children: Snippet;
 	} = $props();

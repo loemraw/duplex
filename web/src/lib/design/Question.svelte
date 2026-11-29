@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	/** What a field hands to its box, so that the label, the hint and the problem belong to it. */
+	/** What a question hands to its box, so that the label, the hint and the problem belong to it. */
 	export interface Wiring {
 		id: string;
 		'aria-describedby': string | undefined;
@@ -10,7 +10,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	// One question: its label, a hint, what is wrong with the answer, and the box for the answer.
+	// One question on a form: its label, a hint, what is wrong with the answer, and the box for
+	// the answer. A question answered by choosing is drawn by Choices.
 	let {
 		label,
 		hint,
@@ -35,7 +36,7 @@
 	});
 </script>
 
-<div class="field">
+<div class="question">
 	<label for={id}>{label}</label>
 	{#if hint}<p class="hint" id="{id}-hint">{hint}</p>{/if}
 	{#if error}<p class="error" id="{id}-error">{error}</p>{/if}

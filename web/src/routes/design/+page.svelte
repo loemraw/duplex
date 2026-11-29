@@ -1,10 +1,12 @@
 <script lang="ts">
 	import Button from '#lib/design/Button.svelte';
+	import Choice from '#lib/design/Choice.svelte';
+	import Choices from '#lib/design/Choices.svelte';
 	import EntryInThread from '#lib/design/EntryInThread.svelte';
 	import Facts, { type Fact } from '#lib/design/Facts.svelte';
-	import Field from '#lib/design/Field.svelte';
 	import Links, { type Link } from '#lib/design/Links.svelte';
 	import Notice from '#lib/design/Notice.svelte';
+	import Question from '#lib/design/Question.svelte';
 	import Rows, { type Row } from '#lib/design/Rows.svelte';
 	import Search from '#lib/design/Search.svelte';
 	import Value from '#lib/design/Value.svelte';
@@ -93,7 +95,7 @@
 <main>
 	<h1>The duplex design language</h1>
 	<p>Every view is built from what is on this page and nothing else. Something new is added here before a view uses it.</p>
-	<p>The design language is the folder <code>web/src/lib/design</code>: one stylesheet, and one component for each pattern. This page draws each of them from that folder, so a change made there shows here and in every view.</p>
+	<p>The design language is the folder <code>web/src/lib/design</code>: one stylesheet, and one component for each pattern made of several elements. This page draws them from that folder, so a change made there shows here and in every view.</p>
 
 	<Links label="On this page" links={sections} />
 
@@ -321,35 +323,33 @@
 	<h3>Forms</h3>
 	<p>A label sits above its box. A hint, and what is wrong with the answer, sit between them.</p>
 	<div class="example">
-		<Field label="Display name" hint="Shown wherever this contact appears.">
+		<Question label="Display name" hint="Shown wherever this contact appears.">
 			{#snippet control(wiring)}<input type="text" {...wiring}>{/snippet}
-		</Field>
-		<Field label="Display name, with the keyboard on it">
+		</Question>
+		<Question label="Display name, with the keyboard on it">
 			{#snippet control(wiring)}<input type="text" value="Marta Oliveira" data-show="focus" {...wiring}>{/snippet}
-		</Field>
-		<Field label="Model, switched off">
+		</Question>
+		<Question label="Model, switched off">
 			{#snippet control(wiring)}<input type="text" value="small-local" disabled {...wiring}>{/snippet}
-		</Field>
-		<Field label="Email address, answered wrongly" error="Enter a full email address, such as name@example.org.">
+		</Question>
+		<Question label="Email address, answered wrongly" error="Enter a full email address, such as name@example.org.">
 			{#snippet control(wiring)}<input type="email" value="marta@" {...wiring}>{/snippet}
-		</Field>
-		<Field label="Message">
+		</Question>
+		<Question label="Message">
 			{#snippet control(wiring)}<textarea {...wiring}></textarea>{/snippet}
-		</Field>
-		<Field label="Entry type">
+		</Question>
+		<Question label="Entry type">
 			{#snippet control(wiring)}<select {...wiring}><option>Mail</option><option>Chat</option></select>{/snippet}
-		</Field>
-		<fieldset class="field">
-			<legend>Reply to</legend>
-			<label><input type="radio" name="specimen-to"> Marta Oliveira only</label>
-			<label><input type="radio" name="specimen-to" checked> Everyone</label>
-		</fieldset>
-		<fieldset class="field">
-			<legend>Show</legend>
-			<label><input type="checkbox" checked> Archived entries</label>
-			<label><input type="checkbox"> Promotions</label>
-			<label><input type="checkbox" disabled> Sign-in codes</label>
-		</fieldset>
+		</Question>
+		<Choices legend="Reply to">
+			<Choice name="specimen-to">Marta Oliveira only</Choice>
+			<Choice name="specimen-to" checked>Everyone</Choice>
+		</Choices>
+		<Choices legend="Show">
+			<Choice several checked>Archived entries</Choice>
+			<Choice several>Promotions</Choice>
+			<Choice several disabled>Sign-in codes</Choice>
+		</Choices>
 	</div>
 
 	<h3>Tables</h3>

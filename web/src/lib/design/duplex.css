@@ -2,8 +2,9 @@
   The duplex design language.
 
   The design language is this folder: this stylesheet, and one Svelte component for each
-  pattern. Every view is built from what is defined here and nothing else. Something new is
-  added here, and shown on the specimen page (the address /design), before a view uses it.
+  pattern made of several elements. Every view is built from what is defined here and
+  nothing else. Something new is added here, and shown on the specimen page (the address
+  /design), before a view uses it.
 
   The file has three parts:
     1. Foundations: the named values everything else is made of.
@@ -426,8 +427,8 @@ label:has(> input:disabled) {
   cursor: not-allowed;
 }
 
-/* One question: its label, a hint, what is wrong with the answer, and the answer. */
-.field {
+/* One question on a form: its label, a hint, what is wrong with the answer, and the answer. */
+.question {
   margin-bottom: var(--space-4);
 }
 
