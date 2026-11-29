@@ -8,13 +8,15 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from importlib.resources import files
+from importlib import resources
 from pathlib import Path
 from typing import Literal
 
+from duplex.dataset.files import Files
+
 type Value = str | int | float | bytes | None
 
-SCHEMA = files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
+SCHEMA = resources.files(__package__).joinpath("schema.sql").read_text(encoding="utf-8")
 
 _LOST = "the patch is lost: its transaction was rolled back"
 
@@ -50,6 +52,9 @@ class By:
 class Dataset:
     """The dataset kept in one directory."""
 
+    files: Files
+    """The files kept beside the database."""
+
     def __init__(
         self,
         directory: Path,
@@ -60,6 +65,7 @@ class Dataset:
         """Opens the dataset in a directory, and creates it with the schema if there is none."""
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / "duplex.db"
+        self.files = Files(directory)
         with closing(sqlite3.connect(":memory:")) as scratch:
             _create(scratch, schema)
             expected = _definitions(scratch)
