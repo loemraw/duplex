@@ -59,11 +59,13 @@ data, a new type of card or a new model is added by plugging it in.
 | Handle | An address an entry is from or to: an email address, a phone number, a user id on a chat service. |
 | Contact | A person or organization the user deals with, across all of its handles. |
 | Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, attributes and a link to every entry it was built from. |
+| Card type | The definition of one sort of card, such as trip or flight. It states its attributes and what each means, which of them identify a card, and what belongs on such a card. It is written once, in plain language, for every model. |
 | Attribute | A named value on a card, concluded by the card from its entries. A card type defines which attributes its cards have. |
 | Flag | A model's judgment of what one entry is to the user: from a person, a receipt, a promotion, a sign-in code. An entry can have several. Flags are kept beside the entry, not in it, and are used to filter, never to hide. |
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
-| Configuration | A model together with its instructions and parameters. One configuration is assigned to each role, and it is the unit that is recorded, scored and compared. |
+| Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role, and each is recorded and scored on its own. |
+| Instruction addition | Extra instructions for one model on one card type or flag, to help that model where it needs it. A card type or flag can have one for each model. It never changes what an attribute or a flag means. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive. |
 | Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
@@ -123,7 +125,7 @@ data, a new type of card or a new model is added by plugging it in.
   arrived.
   - A flight, a due date and an appointment have dates of their own.
 - Every piece of understanding leads back to the entries it came from and to who decided it.
-  - Who decided it is the user, or a model and its configuration.
+  - Who decided it is the user, or a model.
 - The user can read the dataset with their own tools and export all of it.
 - The dataset holds decades of one person's data and stays fast at that size.
 
@@ -132,8 +134,8 @@ data, a new type of card or a new model is added by plugging it in.
 - A change to the fields of a kind or the attributes of a card type is a new numbered
   version.
   - Every entry and card records the version it was made under.
-  - A new model or new instructions is not a new version.
-  - A version says what is looked for; a configuration says how.
+  - A new model is not a new version, and neither is an instruction addition.
+  - A version says what is looked for; a model does the looking.
 - A version can add fields or attributes and remove them, but never rename one or change
   what it means.
   - A name therefore means the same thing in every version that has it.
@@ -188,8 +190,8 @@ data, a new type of card or a new model is added by plugging it in.
   - A round-trip confirmation is on two flight cards and on a purchase card.
 - Each new entry is judged once, when it arrives, for each card type.
   - It can join existing cards, start new ones, or neither.
-  - The rule for what belongs on a card is part of the instructions, not of the version, and
-    applies forward.
+  - What belongs on a card is stated by its card type.
+  - Changing that is not a new version, and applies forward.
 - A card takes from an entry only what is about itself.
   - Two flight cards read the same confirmation and fill different values.
 - A card type says which of its attributes identify a card.
@@ -217,7 +219,8 @@ data, a new type of card or a new model is added by plugging it in.
   - A correction is never overwritten by a model or an upgrade.
 - A model that is not sure leaves an attribute empty or an entry off a card.
   - It does not guess.
-- A new model, new instructions or a new version applies to what is taken in from then on.
+- A new model, a new version or a change to what belongs on a card applies to what is taken
+  in from then on.
   - Nothing already there changes on its own.
 - The user can have one card understand its entries again.
   - The result is a patch shown against what is there now.
@@ -295,19 +298,28 @@ data, a new type of card or a new model is added by plugging it in.
   - This keeps small, fast models usable for the jobs that run on every entry.
 - A classification answer below the role's threshold counts as not sure.
   - An answer that is not sure sets no flag and puts no entry on a card.
+- What is asked belongs to the card type or the flag, and how it is asked belongs to the
+  model.
+  - A card type states its attributes, what identifies a card and what belongs on it, once,
+    for every model.
+  - A flag states what it means, once, for every model.
+  - Swapping a model changes no card type, and adding a card type changes no model.
+- A model can be given extra instructions for one card type or flag.
+  - This is an instruction addition, and it helps a model where it needs it.
+  - A card type or flag can have one for each model.
+  - It never changes what an attribute or a flag means.
 - Any model that fulfils a role's contract can be assigned to it by changing a setting.
   - The model can be local or cloud.
   - Each role has its own.
-- What is assigned, recorded and compared is a configuration.
-  - A configuration is a model together with its instructions and parameters.
-  - A configuration never changes: a different model, different instructions or a different
-    parameter is a new configuration.
-- Every model run records its configuration, duration, cost and result.
+- Every model run records its model and parameters, what it was asked, any instruction
+  addition, and its duration, cost and result.
 - The user's corrections are the answer key.
-  - Each configuration has running numbers per role: how often it agreed with the user, how
-    fast, at what cost.
-- A candidate configuration can be run on the same entries as the current one, and the two
-  compared.
+  - Each model has running numbers per role: how often it agreed with the user, how fast, at
+    what cost.
+  - The numbers can be told apart when a model's parameters or an instruction addition
+    change.
+- A candidate model can be run on the same entries as the current one, and the two compared.
+  - A candidate can be the same model with a different parameter or instruction addition.
   - It can run over stored entries, or beside the current one on new entries.
   - An experiment changes nothing the user sees and touches no source.
   - Promoting a candidate means assigning it to the role.
@@ -331,7 +343,7 @@ Four things can be added: a source, a kind, a card type and a model.
 - A card type brings its attributes, what belongs on it and its view.
   - A subscription and a warranty are examples.
   - It applies from then on.
-- A model is added as a configuration.
+- A model is added by setting it up, and changes no card type.
 - Adding a kind or a card type does not mean reworking what is already there.
 - Connectors talk to duplex only through one documented contract.
   - A connector can be written in any language.
