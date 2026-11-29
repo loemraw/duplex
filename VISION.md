@@ -65,11 +65,11 @@ type, a new card type or a new model is added by plugging it in.
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
 | Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role. |
-| Instruction addition | Extra instructions for one model on one card type or flag, to help that model where it needs it. A card type or flag can have one for each model. It never changes what an attribute or a flag means. |
+| Instruction addition | Extra instructions for one model on one attribute, one flag, or one card type's rule for what belongs on a card, to help that model where it needs it. It never changes what the attribute, flag or rule means. |
 | Snapshot | The dataset as it stood at one point in time, including which model was assigned to each role, the instruction additions, and the entry types, card types and flags as defined then. |
 | Score | A measure of how well answers agree with the user's corrections, attached to the snapshot it was taken against. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive. |
-| Version | An entry type or a card type as it stood at one point in its life: the fields or attributes it had. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
+| Version | An entry type or a card type as it stood at one point in its life. For an entry type that is its fields. For a card type it is its attributes, which of them identify a card, and what belongs on a card. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
 | Dataset | Everything duplex keeps: entries, contacts, cards and flags, the user's corrections, the definitions and settings that shape understanding (entry types, card types, flags, models and instruction additions), and the patches that record every change. |
@@ -133,8 +133,9 @@ type, a new card type or a new model is added by plugging it in.
 
 ### Versions and history
 
-- A change to the fields of an entry type or the attributes of a card type is a new numbered
-  version.
+- Any change to an entry type or a card type is a new numbered version.
+  - For a card type that covers its attributes, which of them identify a card, and what
+    belongs on a card.
   - Every entry and card records the version it was made under.
   - A new model is not a new version, and neither is an instruction addition.
   - A version says what is looked for; a model does the looking.
@@ -151,6 +152,7 @@ type, a new card type or a new model is added by plugging it in.
   - It says that it can be upgraded.
 - A card understands its entries under its own version.
   - It looks for the attributes that version has, in entries of any version.
+  - It takes a new entry only if its own version says the entry belongs.
   - It keeps itself current as new entries join it.
 - Nothing moves to a new version on its own.
   - The user upgrades one entry or one card at a time.
@@ -193,8 +195,9 @@ type, a new card type or a new model is added by plugging it in.
   - A round-trip confirmation is on two flight cards and on a purchase card.
 - Each new entry is judged once, when it arrives, for each card type.
   - It can join existing cards, start new ones, or neither.
-  - What belongs on a card is stated by its card type.
-  - Changing that is not a new version, and applies forward.
+  - What belongs on a card is stated by its card type, as part of the version.
+  - A new card is started under the newest version.
+  - An existing card takes the entry only if its own version says it belongs.
 - A card takes from an entry only what is about itself.
   - Two flight cards read the same confirmation and fill different values.
 - A card type says which of its attributes identify a card.
@@ -226,8 +229,7 @@ type, a new card type or a new model is added by plugging it in.
   - A correction is never overwritten by a model or an upgrade.
 - A model that is not sure leaves an attribute empty or an entry off a card.
   - It does not guess.
-- A new model, a new version or a change to what belongs on a card applies to what is taken
-  in from then on.
+- A new model or a new version applies to what is taken in from then on.
   - Nothing already there changes on its own.
 - The user can have one card understand its entries again.
   - The result is a patch shown against what is there now.
@@ -311,10 +313,12 @@ type, a new card type or a new model is added by plugging it in.
     for every model.
   - A flag states what it means, once, for every model.
   - Swapping a model changes no card type, and adding a card type changes no model.
-- A model can be given extra instructions for one card type or flag.
+- A model can be given extra instructions for one attribute, one flag, or one card type's
+  rule for what belongs on a card.
   - This is an instruction addition, and it helps a model where it needs it.
-  - A card type or flag can have one for each model.
-  - It never changes what an attribute or a flag means.
+  - An addition for an attribute holds in every version that has the attribute.
+  - An addition for a rule lasts until the rule changes.
+  - It never changes what the attribute, flag or rule means.
 - Any model that fulfils a role's contract can be assigned to it by changing a setting.
   - The model can be local or cloud.
   - Each role has its own.
