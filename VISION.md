@@ -336,9 +336,6 @@ type, a new card type or a new model is added by plugging it in.
   - A score for an alternative also records what it changed from that snapshot.
 - Comparing two scores shows what a change did.
   - Adopting an alternative is an ordinary change, made by the user.
-- The user chooses what a model outside their network may be given.
-  - The choice is by source and by entry type.
-  - The default is nothing.
 - A model is given entries and returns an answer.
   - It has no access to credentials, connectors or actions.
 
@@ -374,7 +371,7 @@ Four things can be added: a source, an entry type, a card type and a model.
 - duplex runs on the user's hardware behind the user's own authenticating proxy.
   - It has no sign-in of its own and no telemetry.
 - Data leaves the user's network only as an action the user took or as input to a model the
-  user allowed.
+  user chose.
   - Showing an entry never contacts a third party unless the user asks.
   - Remote content in mail stays blocked.
 - The interface always says what is not working or is behind.

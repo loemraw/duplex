@@ -27,6 +27,8 @@ Ideas to build later, in no order. `VISION.md` says what duplex is to become.
   - For now a new version starts without them, so each one is thought through again.
 - Edit card types, flags, models and instruction additions inside duplex.
   - For now they are files, and an editor would write the same data.
+- Let the user limit what a model outside their network may be given.
+  - The limit would be by source and by entry type.
 - Let a model prepare an action for the user to approve.
   - A drafted reply is an example.
   - This is set aside for now.
