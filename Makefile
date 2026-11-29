@@ -10,6 +10,7 @@ check:
 	uv run mypy
 	uv run pytest
 	npm --prefix web run check
+	npm --prefix web run test
 	npm --prefix web run build
 
 # Apply the fixes ruff can make on its own.

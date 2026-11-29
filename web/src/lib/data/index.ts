@@ -1,0 +1,15 @@
+// The one place every view gets its data from. A view calls these functions and nothing
+// else. Today they answer from invented data. They will answer from the server, and later
+// from a copy kept on the device, without any view changing.
+import * as demo from './demo.ts';
+import type { MainView, Show, Status } from './types.ts';
+
+export type * from './types.ts';
+
+export function mainView(show: Show): Promise<MainView> {
+	return demo.mainView(show);
+}
+
+export function status(): Promise<Status> {
+	return demo.status();
+}
