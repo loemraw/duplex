@@ -64,7 +64,7 @@ data, a new type of card or a new model is added by plugging it in.
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
 | Configuration | A model together with its instructions and parameters. One configuration is assigned to each role, and it is the unit that is recorded, scored and compared. |
-| Action | Something the user asks duplex to do: send, react, mark read, archive, hide. |
+| Action | Something the user asks duplex to do: send, react, mark read, archive. |
 | Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
@@ -164,7 +164,6 @@ data, a new type of card or a new model is added by plugging it in.
   include.
   - A total of trip costs says how many trips have no cost.
   - A list filtered or sorted by an attribute shows the cards that lack it as not filled.
-  - A trip's cost added up from its flights and stays says when one of them has no cost.
 - Whatever changes the dataset is recorded as a patch.
   - A patch says what it changed, from what to what, by whom and when.
   - Everything one step changes is one patch.
@@ -193,8 +192,9 @@ data, a new type of card or a new model is added by plugging it in.
     applies forward.
 - A card takes from an entry only what is about itself.
   - Two flight cards read the same confirmation and fill different values.
-- Cards can contain cards.
-  - A trip has its flights and its stay; a purchase has its shipment.
+- A card does not contain other cards.
+  - A trip and its flights are separate cards that hold some of the same entries.
+  - A card shows the other cards that share an entry with it.
 - Each entry is flagged with what it is to the user.
   - Examples are from a person, a receipt, a promotion, a newsletter and a sign-in code.
   - Views filter on flags.
@@ -244,22 +244,21 @@ data, a new type of card or a new model is added by plugging it in.
   - Daily use does not require opening the other app.
   - It can start a conversation, reply, reply to all and forward.
   - It can react, edit, unsend, and open and send attachments.
-  - It can mark read and unread, archive, hide, star and mute.
+  - It can mark read and unread, archive, star and mute.
 - What others see goes through the source.
   - That covers a send, a reply, a forward, a reaction, an edit and an unsend.
   - The connector carries it out, and it reaches the other side as if done in the source's
     own app.
 - Organizing is duplex's own.
-  - Read, archived, hidden, starred and muted are states duplex keeps.
+  - Read, archived, starred and muted are states duplex keeps.
   - An entry's state is the same on every card it is on.
   - They hold in duplex whatever the source says.
   - duplex does not have to carry them back to the source or follow what the user does in
     the source's own app.
 - An entry is never deleted.
   - It is a fact: it happened.
-  - The user can hide an entry, which leaves it out of views and search unless hidden
-    entries are asked for.
-  - A hidden entry stays on its cards, and they keep what they read from it.
+  - The user can archive an entry, which takes it out of the main view.
+  - An archived entry is still found by search and stays on its cards.
 - The interface offers exactly the actions that are possible.
   - A kind defines the actions that make sense for it.
   - A source declares which of them it can carry out.
@@ -350,7 +349,6 @@ Four things can be added: a source, a kind, a card type and a model.
 - More than one user, in-app login, or a hosted service.
 - A model that acts on its own, or that prepares an action for the user to approve.
 - Keeping a source's own app in step with duplex.
-  - What the user reads, archives or hides here need not change there, and the other way
-    round.
+  - What the user reads or archives here need not change there, and the other way round.
 - Replacing a source.
   - Mail stays at its provider and chats stay in their service.

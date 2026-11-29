@@ -18,6 +18,11 @@ Ideas to build later, in no order. `VISION.md` says what duplex is to become.
 - Look for more entries for one card.
   - Search stored entries for ones that belong on it but were never put there.
   - Show the result as a patch to apply or discard.
+- Define related cards as two cards that share an entry.
+  - Make it easy to query across related cards, such as the flights of a trip.
+- Let the user hide an entry.
+  - A hidden entry is left out of views and search unless hidden entries are asked for.
+  - It is still never deleted.
 - Let a model prepare an action for the user to approve.
   - A drafted reply is an example.
   - This is set aside for now.
