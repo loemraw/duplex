@@ -12,6 +12,7 @@ Ideas to build later, in no order. `VISION.md` says what duplex is to become.
 - Upgrade many entries or cards at once.
   - This includes having many cards understand their entries again.
   - It needs an interface for reviewing the patch.
+  - Taking one back is a new patch that reverses what it did.
 - Search stored entries for a new card type.
   - This is a bulk upgrade.
 - Look for more entries for one card.

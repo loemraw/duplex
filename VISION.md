@@ -171,7 +171,8 @@ data, a new type of card or a new model is added by plugging it in.
   - The dataset can be seen as it stood at an earlier time.
 - History is for looking back, not for going back.
   - Any earlier state of an entry or card can be seen, with the patches that changed it.
-  - A mistake is fixed with a new patch, not by reversing an old one.
+  - A mistake is fixed with a new patch, which can put things back as they were.
+  - History itself is never rewound or rewritten.
 
 ### Understanding
 
