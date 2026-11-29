@@ -17,11 +17,7 @@ export default defineConfig({
 		})
 	],
 
-	server: {
-		// One fixed port, so a second copy fails loudly beside one that is already running.
-		port: 5174,
-		strictPort: true,
-		// The stylesheet lives beside the specimen page, outside this folder.
-		fs: { allow: ['../design'] }
-	}
+	// One fixed address, the one `make design` also uses, so a second server fails loudly
+	// beside one that is already running.
+	server: { host: '127.0.0.1', port: 5174, strictPort: true }
 });
