@@ -2,15 +2,21 @@
 
 Ideas to build later, in no order. `VISION.md` says what duplex is to become.
 
-- **Text messages.** iMessage and SMS as a source.
-- **WhatsApp.** As a source.
-- **Plain-language questions.** A model turns a typed question, such as "how much did I
-  spend on flights this year?", into a structured query. Builds on structured queries.
-- **Bulk upgrades.** Upgrade many entries or cards at once, or have many cards understand
-  their entries again: a whole kind, a card type, a span of time, or stored history searched
-  for a new card type. Needs an interface for reviewing the patch. Builds on patches.
-- **Look for more entries for a card.** Search stored entries for ones that belong on one
-  card but were never put on it, shown as a patch to apply or discard. Useful after an
-  upgrade adds an attribute that older entries could fill.
-- **Model-prepared actions.** A model drafts an action, such as a reply, for the user to
-  approve. Set aside for now; revisit later.
+- Add text messages as a source.
+  - That means iMessage and SMS.
+- Add WhatsApp as a source.
+- Answer questions typed in plain language.
+  - A model turns a typed question, such as "how much did I spend on flights this year?",
+    into a structured query.
+  - This builds on structured queries.
+- Upgrade many entries or cards at once.
+  - This includes having many cards understand their entries again.
+  - It needs an interface for reviewing the patch.
+- Search stored entries for a new card type.
+  - This is a bulk upgrade.
+- Look for more entries for one card.
+  - Search stored entries for ones that belong on it but were never put there.
+  - Show the result as a patch to apply or discard.
+- Let a model prepare an action for the user to approve.
+  - A drafted reply is an example.
+  - This is set aside for now.
