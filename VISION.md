@@ -192,7 +192,7 @@ data, a new type of card or a new model is added by plugging it in.
     applies forward.
 - A card takes from an entry only what is about itself.
   - Two flight cards read the same confirmation and fill different values.
-- A card does not contain other cards.
+- Every card stands on its own.
   - A trip and its flights are separate cards that hold some of the same entries.
   - A card shows the other cards that share an entry with it.
 - Each entry is flagged with what it is to the user.
@@ -343,12 +343,3 @@ Four things can be added: a source, a kind, a card type and a model.
   - Examples are a source offline, a model unreachable, entries waiting to be understood and
     an action whose outcome is unknown.
 - The dataset is backed up and restored as one unit.
-
-## Not goals
-
-- More than one user, in-app login, or a hosted service.
-- A model that acts on its own, or that prepares an action for the user to approve.
-- Keeping a source's own app in step with duplex.
-  - What the user reads or archives here need not change there, and the other way round.
-- Replacing a source.
-  - Mail stays at its provider and chats stay in their service.

@@ -33,6 +33,7 @@ This file holds only what an agent must know and could not find in the code or i
 - A bullet is one short statement, read in full.
   - It does not start with a bold label.
   - Detail that a bullet needs goes in sub-bullets under it.
+- State what duplex is to do. Do not list what it is not to do.
 - Use the terms `VISION.md` defines, with the meaning it gives them.
 - A new term is proposed outright, never introduced in passing.
   - Name it, say what it means and why the existing terms do not cover it, and let the user
