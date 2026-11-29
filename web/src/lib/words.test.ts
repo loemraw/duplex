@@ -1,5 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import { arrivedWhen, count, day, time, waitingEntries } from './words.ts';
+import {
+	arrivedWhen,
+	capitalised,
+	count,
+	day,
+	dayAndTime,
+	list,
+	shortDay,
+	time,
+	waitingEntries
+} from './words.ts';
+
+describe('list', () => {
+	it('lists names as a sentence does', () => {
+		expect(list([])).toBe('');
+		expect(list(['you'])).toBe('you');
+		expect(list(['Marta Oliveira', 'you'])).toBe('Marta Oliveira and you');
+		expect(list(['Tomás Ribeiro', 'Inês Carvalho', 'you'])).toBe('Tomás Ribeiro, Inês Carvalho and you');
+		expect(list(['A', 'B', 'C', 'D'])).toBe('A, B, C and D');
+	});
+});
+
+describe('shortDay and dayAndTime', () => {
+	const now = '2026-11-28T10:00';
+
+	it('names today and yesterday', () => {
+		expect(shortDay('2026-11-28T09:42', now)).toBe('Today');
+		expect(shortDay('2026-11-27T09:42', now)).toBe('Yesterday');
+		expect(dayAndTime('2026-11-28T09:42', now)).toBe('Today, 9:42am');
+	});
+
+	it('abbreviates an older day', () => {
+		expect(shortDay('2026-11-24T19:12', now)).toBe('Tue 24 Nov');
+		expect(dayAndTime('2026-11-24T19:12', now)).toBe('Tue 24 Nov, 7:12pm');
+	});
+
+	it('adds the year when it is not this year', () => {
+		expect(shortDay('2025-12-31T23:10', now)).toBe('Wed 31 Dec 2025');
+		expect(dayAndTime('2025-12-31T23:10', now)).toBe('Wed 31 Dec 2025, 11:10pm');
+	});
+});
+
+describe('capitalised', () => {
+	it('puts the first letter in capitals', () => {
+		expect(capitalised('needs a reply')).toBe('Needs a reply');
+		expect(capitalised('')).toBe('');
+	});
+});
 
 describe('the test environment', () => {
 	it('runs in a time zone behind UTC', () => {

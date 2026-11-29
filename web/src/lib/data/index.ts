@@ -2,12 +2,16 @@
 // else. Today they answer from invented data. They will answer from the server, and later
 // from a copy kept on the device, without any view changing.
 import * as demo from './demo.ts';
-import type { MainView, Show, Status } from './types.ts';
+import type { MainView, Show, Status, Thread } from './types.ts';
 
 export type * from './types.ts';
 
 export function mainView(show: Show): Promise<MainView> {
 	return demo.mainView(show);
+}
+
+export function thread(id: string): Promise<Thread | null> {
+	return demo.thread(id);
 }
 
 export function status(): Promise<Status> {

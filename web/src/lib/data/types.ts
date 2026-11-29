@@ -60,6 +60,56 @@ export interface MainView {
 	rows: EntryRow[];
 }
 
+/** A flag set on an entry, with who decided it. */
+export interface EntryFlag extends FlagRef {
+	/** The name of the model that decided it, or "you". */
+	decidedBy: string;
+}
+
+/** A card an entry is on, with who decided it. */
+export interface EntryCard extends CardRef {
+	/** The name of the model that decided it, or "you". */
+	decidedBy: string;
+}
+
+export interface Attachment {
+	id: string;
+	name: string;
+	/** The kind of file as the interface writes it, such as "PDF". */
+	kind: string;
+	/** The size as the interface writes it, such as "240 KB". */
+	size: string;
+}
+
+/** One entry of a thread, as its view shows it. */
+export interface ThreadEntry {
+	id: string;
+	who: string;
+	/** When the entry arrived, as local time without a zone. */
+	arrived: string;
+	/** Who else it went to, as the interface names them, such as "Inês Carvalho" or "you". */
+	to: string[];
+	/** The entry's own words, one paragraph each. */
+	body: string[];
+	/** Words it quotes from an earlier entry, one paragraph each. Empty when it quotes none. */
+	quoted: string[];
+	attachments: Attachment[];
+	unread: boolean;
+	flags: EntryFlag[];
+	cards: EntryCard[];
+}
+
+export interface Thread {
+	id: string;
+	/** The moment the view was put together, as local time without a zone. */
+	now: string;
+	title: string;
+	/** The entry type's name as the interface writes it, such as "Mail". */
+	entryType: string;
+	/** Oldest first. */
+	entries: ThreadEntry[];
+}
+
 /** What is not working or is behind. */
 export interface Status {
 	/** The moment the status was read, as local time without a zone. */
