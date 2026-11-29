@@ -6,6 +6,7 @@ Everything duplex keeps is in one directory.
 - Every table and column is described in its own definition.
   - The `sqlite3` shell shows the definitions with `.schema`.
   - They are written in [`src/duplex/dataset/schema.sql`](src/duplex/dataset/schema.sql).
+- `files` in that directory holds content too large for a row, each piece as a file of its own.
 
 ## Patches
 
@@ -50,3 +51,21 @@ Every table other than `patch` keeps its history in the same way.
   - Rows with `since = N` are what it wrote.
 - The earlier states of anything are the rows with its key, in order of `since`.
   - Each names the patch that wrote it.
+
+## Files
+
+- Content too large for a row is kept as a file under `files`.
+  - A mail message's original form and an attachment are examples.
+- A file is named after its content.
+  - The name is the SHA-256 of the content, as 64 hexadecimal digits in lower case.
+  - The file is at `files/<the first two digits of the name>/<the name>`.
+  - `shasum -a 256` on a file prints its name, which shows the file is whole.
+- The same content is kept once, however many times it comes in.
+- A kept file never changes.
+  - It appears under its name only when all of it is written.
+  - Until then its name ends in `.part`.
+  - A `.part` file found while duplex is stopped was cut short, and can be deleted.
+- A row refers to a file by its name.
+  - The file is kept before the patch that writes the row, so a row never names a file that
+    is missing.
+  - A file that no row names belongs to a step that is still under way or that failed.
