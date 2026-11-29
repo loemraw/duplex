@@ -212,6 +212,7 @@ class Patch:
         """Undoes every write made in the block if the block fails.
 
         Some errors make SQLite roll back the whole transaction, and the patch with it.
+        Ending the savepoint is assumed not to fail, so nothing may interrupt the connection.
         """
         connection = self._dataset._connection
         before = self.id

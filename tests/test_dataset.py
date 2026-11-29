@@ -174,6 +174,24 @@ def test_a_change_of_case_is_a_change_whatever_the_collation(tmp_path: Path) -> 
         assert [row["name"] for row in dataset.snapshot().rows("tone")] == ["Blue"]
 
 
+def test_a_row_is_found_by_its_key_under_the_key_columns_own_collation(tmp_path: Path) -> None:
+    shade = """
+    CREATE TABLE shade (
+        name TEXT NOT NULL COLLATE NOCASE,
+        depth INTEGER,
+        since INTEGER NOT NULL REFERENCES patch (id),
+        until INTEGER REFERENCES patch (id),
+        PRIMARY KEY (name, since)
+    ) STRICT;
+    """
+    with closing(Dataset(tmp_path, schema=SCHEMA + shade)) as dataset:
+        for name in "blue", "Blue":
+            with dataset.patch(By.user()) as patch:
+                patch.put("shade", name=name, depth=1)
+        assert patch.id == 2
+        assert [row["name"] for row in dataset.snapshot().rows("shade")] == ["Blue"]
+
+
 def test_a_block_that_fails_leaves_nothing_behind(tmp_path: Path, dataset: Dataset) -> None:
     with pytest.raises(Failure), dataset.patch(By.user()) as patch:
         patch.put("note", id=1, text="first")
@@ -584,6 +602,16 @@ def test_a_directory_made_with_a_different_schema_is_refused(
         Dataset(tmp_path, schema=SCHEMA)
     with closing(Dataset(tmp_path, schema=SCHEMA + TABLES)) as reopened:
         assert notes(reopened.snapshot()) == [(1, "first")]
+
+
+def test_a_table_defined_differently_under_the_same_name_is_refused(
+    tmp_path: Path, dataset: Dataset
+) -> None:
+    dataset.close()
+    stricter = NOTE.replace("text TEXT,", "text TEXT NOT NULL,")
+    assert stricter != NOTE
+    with pytest.raises(DifferentSchema):
+        Dataset(tmp_path, schema=SCHEMA + stricter + LABEL)
 
 
 def test_a_dataset_that_lost_a_guard_is_refused(tmp_path: Path, dataset: Dataset) -> None:
