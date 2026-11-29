@@ -1,0 +1,81 @@
+/*
+  Candidates under review, and the bar at the top of every design page that links the pages
+  to each other and switches between the candidates.
+
+  Each candidate is a different set of values for the foundations in duplex.css. Once the
+  choice is made, the chosen values are written into duplex.css and the candidates are
+  deleted from here and from review.js.
+*/
+
+/* Typeface. */
+:root[data-type="helvetica"] {
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+:root[data-type="georgia"] {
+  --font: Georgia, "Times New Roman", serif;
+}
+
+:root[data-type="verdana"] {
+  --font: Verdana, Geneva, sans-serif;
+  --type-adjust: 0.92; /* Verdana is drawn large for its size */
+}
+
+/* Density: the size of text, the space around it and the space between lines. */
+:root[data-density="roomy"] {
+  --base-size: 112.5%;
+  --unit: 0.3rem;
+  --leading: 1.55;
+  --page-width: 56rem; /* the page stays about as wide as it is at the regular size */
+}
+
+:root[data-density="compact"] {
+  --base-size: 87.5%;
+  --unit: 0.2rem;
+  --leading: 1.4;
+  --page-width: 68rem;
+}
+
+/* Light or dark, whatever the device is set to. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The bar itself. */
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--line);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.review a[aria-current] {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.review label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  font-weight: 400;
+}
+
+.review select {
+  width: auto;
+  min-height: 0;
+  padding: 0 var(--space-1);
+  border-width: 1px;
+  font-size: max(0.875rem, 16px);
+}

@@ -1,0 +1,960 @@
+/*
+  The duplex design language.
+
+  Every view is built from what is defined here and nothing else. Something new is added
+  here, and shown on the specimen page (index.html), before a view uses it.
+
+  The file has three parts:
+    1. Foundations: the named values everything else is made of.
+    2. Elements: how the things HTML already has are drawn.
+    3. Patterns: the arrangements views are assembled from.
+
+  A selector such as [data-show~="hover"] lets the specimen page show a state that
+  otherwise needs a pointer or a keyboard. Views never use it.
+*/
+
+/* ==========================================================================
+   1. Foundations
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* Type: one family, five sizes, two weights (400 and 700). */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --base-size: 100%;
+  --leading: 1.5;
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-h3: 1.125rem;
+  --text-h2: 1.5rem;
+  --text-h1: 2rem;
+
+  /* Space: six steps, each a multiple of one unit. */
+  --unit: 0.25rem;
+  --space-1: var(--unit);
+  --space-2: calc(var(--unit) * 2);
+  --space-3: calc(var(--unit) * 4);
+  --space-4: calc(var(--unit) * 6);
+  --space-5: calc(var(--unit) * 8);
+  --space-6: calc(var(--unit) * 12);
+
+  /* Widths. */
+  --measure: 38rem;             /* the longest a line of running text gets */
+  --page-width: 60rem;          /* the widest the page gets */
+  --name-width: 12rem;          /* the first column of a row and of a named value */
+  --touch: max(2.75rem, 44px);  /* the smallest anything pressed with a finger gets */
+
+  /* Colour, named by what it is for. The first value is light, the second dark. */
+  --page: light-dark(#ffffff, #131516);     /* what everything sits on */
+  --text: light-dark(#0b0c0c, #eceeee);     /* words, and the lines that matter */
+  --muted: light-dark(#505a5f, #a7b0b5);    /* words that support other words */
+  --line: light-dark(#b1b4b6, #50575c);     /* lines that separate */
+  --surface: light-dark(#f3f2f1, #2a3034);  /* a pointer is over it, or it is switched off */
+  --link: light-dark(#1a5fb4, #8ab8f5);     /* it takes you somewhere */
+  --link-hover: light-dark(#0f3d78, #b9d5fb);
+  --problem: light-dark(#b3261e, #ff9a8f);  /* something is not working */
+  --added: light-dark(#1b6e37, #84d79b);    /* a value a patch would put in */
+  --mark: light-dark(#fff1a3, #5b4a00);     /* the words a search matched */
+
+  /* Lines. Corners are square and nothing casts a shadow. */
+  --rule: 1px solid var(--line);
+  --rule-strong: 2px solid var(--text);
+}
+
+/* On a small screen the two largest sizes come down a step. */
+@media (max-width: 40rem) {
+  :root {
+    --text-h2: 1.375rem;
+    --text-h1: 1.625rem;
+  }
+}
+
+/* ==========================================================================
+   2. Elements
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: calc(var(--base-size) * var(--type-adjust, 1));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* The page is one column, centred, read from top to bottom. */
+body {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 0 var(--space-3);
+  font-family: var(--font);
+  font-size: var(--text-body);
+  line-height: var(--leading);
+  color: var(--text);
+  background: var(--page);
+}
+
+/* ---------- Text ---------- */
+
+h1,
+h2,
+h3 {
+  margin: 0 0 var(--space-3);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-h1);
+}
+
+h2 {
+  margin-top: var(--space-6);
+  font-size: var(--text-h2);
+}
+
+h3 {
+  margin-top: var(--space-5);
+  font-size: var(--text-h3);
+}
+
+p,
+ul,
+ol,
+dl,
+blockquote,
+pre,
+table,
+details {
+  margin: 0 0 var(--space-3);
+}
+
+/* Running text stops at the measure, however wide the page is. */
+p,
+li,
+dt,
+dd,
+blockquote,
+label,
+legend {
+  max-width: var(--measure);
+}
+
+ul,
+ol {
+  padding-left: var(--space-4);
+}
+
+li {
+  margin-bottom: var(--space-1);
+}
+
+dd {
+  margin-left: 0;
+}
+
+strong,
+b {
+  font-weight: 700;
+}
+
+blockquote {
+  margin-left: 0;
+  padding-left: var(--space-3);
+  border-left: var(--space-1) solid var(--line);
+  color: var(--muted);
+}
+
+blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+pre {
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--surface);
+}
+
+hr {
+  margin: var(--space-5) 0;
+  border: 0;
+  border-top: var(--rule);
+}
+
+/* A patch: what is there now is struck through, what would replace it is not. */
+del {
+  color: var(--problem);
+}
+
+ins {
+  color: var(--added);
+  text-decoration: none;
+}
+
+mark {
+  color: inherit;
+  background: var(--mark);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.note {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Links: for going somewhere ---------- */
+
+a {
+  color: var(--link);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+a:is(:hover, [data-show~="hover"]) {
+  color: var(--link-hover);
+  text-decoration-thickness: 3px;
+}
+
+/* Where the keyboard is. The same on everything that can be reached. */
+:is(a, button, input, textarea, select, summary):is(:focus-visible, [data-show~="focus"]) {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* ---------- Buttons: for doing something ---------- */
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  padding: var(--space-1) var(--space-3);
+  border: var(--rule-strong);
+  border-radius: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--page);
+  cursor: pointer;
+  appearance: none;
+  touch-action: manipulation;
+}
+
+button:is(:hover, [data-show~="hover"]) {
+  background: var(--surface);
+}
+
+button:is(:active, [data-show~="pressed"]) {
+  color: var(--page);
+  background: var(--text);
+}
+
+/* A filled button is an action that others see: it goes through a source. */
+button.outward {
+  color: var(--page);
+  background: var(--text);
+}
+
+button.outward:is(:hover, [data-show~="hover"]) {
+  background: color-mix(in srgb, var(--text) 75%, var(--page));
+}
+
+button.outward:is(:active, [data-show~="pressed"]) {
+  color: var(--text);
+  background: var(--page);
+}
+
+/* Switched off, and waiting, look the same. The words on the button say which. */
+button:disabled,
+button.outward:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+  background: var(--surface);
+  cursor: not-allowed;
+}
+
+/* ---------- Forms ---------- */
+
+label,
+legend {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-weight: 700;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]),
+textarea,
+select {
+  display: block;
+  width: 100%;
+  max-width: var(--measure);
+  min-height: var(--touch);
+  padding: var(--space-1) var(--space-2);
+  border: var(--rule-strong);
+  border-radius: 0;
+  font: inherit;
+  font-size: max(1rem, 16px); /* a phone zooms in on anything smaller */
+  color: var(--text);
+  background: var(--page);
+}
+
+input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]),
+textarea {
+  appearance: none;
+}
+
+textarea {
+  min-height: calc(var(--touch) * 3);
+  line-height: var(--leading);
+  resize: vertical;
+}
+
+:is(input, textarea, select):disabled {
+  border-color: var(--line);
+  color: var(--muted);
+  background: var(--surface);
+  cursor: not-allowed;
+}
+
+:is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--problem);
+}
+
+/* Checkboxes and radio buttons are drawn like every other box, so that on, off and
+   switched off read the same in light and in dark. A radio button is the one round thing. */
+input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border: var(--rule-strong);
+  border-radius: 0;
+  background: var(--page);
+  cursor: pointer;
+  appearance: none;
+}
+
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+/* On: a tick in a checkbox, a dot in a radio button. */
+input:is([type="checkbox"], [type="radio"]):checked::before {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--text);
+}
+
+input[type="checkbox"]:checked::before {
+  clip-path: polygon(2% 55%, 16% 41%, 38% 63%, 84% 12%, 98% 26%, 38% 91%);
+}
+
+input[type="radio"]:checked::before {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+input:is([type="checkbox"], [type="radio"]):disabled {
+  border-color: var(--line);
+  background: var(--surface);
+  cursor: not-allowed;
+}
+
+input:is([type="checkbox"], [type="radio"]):disabled::before {
+  background: var(--muted);
+}
+
+/* The words beside a choice are part of it: pressing them is pressing it. */
+label:has(> input:is([type="checkbox"], [type="radio"])) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  margin-bottom: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+label:has(> input:disabled) {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* One question: its label, a hint, what is wrong with the answer, and the answer. */
+.field {
+  margin-bottom: var(--space-4);
+}
+
+.hint {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+}
+
+.error {
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+  color: var(--problem);
+}
+
+/* ---------- Tables ---------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: var(--space-2);
+  font-weight: 700;
+  text-align: left;
+}
+
+th,
+td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: var(--rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-weight: 700;
+}
+
+thead th {
+  border-bottom: var(--rule-strong);
+  white-space: nowrap;
+}
+
+:is(th, td):last-child {
+  padding-right: 0;
+}
+
+:is(th, td).number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A table wider than the screen scrolls sideways inside this. */
+.scroll {
+  margin-bottom: var(--space-3);
+  overflow-x: auto;
+}
+
+.scroll > table {
+  margin-bottom: 0;
+}
+
+/* ---------- Folding ---------- */
+
+summary {
+  width: fit-content;
+  color: var(--link);
+  text-decoration: underline 1px;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+summary:is(:hover, [data-show~="hover"]) {
+  color: var(--link-hover);
+  text-decoration-thickness: 3px;
+}
+
+details[open] > summary {
+  margin-bottom: var(--space-2);
+}
+
+/* ==========================================================================
+   3. Patterns
+   ========================================================================== */
+
+/* ---------- The top of every page ---------- */
+
+/* The name, the main links, and the one search box that finds anything. */
+.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  margin-bottom: var(--space-5);
+  padding: var(--space-2) 0;
+  border-bottom: 4px solid var(--text);
+}
+
+.site .search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  margin: 0 0 0 auto;
+}
+
+.site-name {
+  font-size: var(--text-h3);
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.site-name:is(:hover, [data-show~="hover"]) {
+  color: var(--text);
+  text-decoration: underline 3px;
+}
+
+/* A row of links to places of the same kind. The place you are in is not blue. */
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+nav a[aria-current] {
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* On a phone the main links sit at the bottom, under the thumb. */
+@media (max-width: 40rem) {
+  body {
+    padding-bottom: calc(var(--touch) + var(--space-5) + env(safe-area-inset-bottom));
+  }
+
+  .site-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 2;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    column-gap: 0;
+    padding: var(--space-1) var(--space-2) env(safe-area-inset-bottom);
+    border-top: var(--rule-strong);
+    background: var(--page);
+  }
+
+  .site-nav a {
+    padding: 0 var(--space-1);
+  }
+
+  /* Any other row of links stays on one line and scrolls sideways. */
+  nav:not(.site-nav) {
+    flex-wrap: nowrap;
+    margin: 0 -5px;
+    padding: 5px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .site .search {
+    flex-basis: 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+}
+
+.site-foot {
+  margin-top: var(--space-6);
+  padding: var(--space-3) 0;
+  border-top: var(--rule);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+/* ---------- The line under a title, and under a row ---------- */
+
+/* Short facts about the thing above, separated by dots. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+.meta > li {
+  max-width: none;
+  margin: 0;
+}
+
+.meta > li:not(:last-child)::after {
+  content: "·";
+  margin-left: var(--space-2);
+}
+
+h1 + .meta {
+  margin-top: calc(var(--space-2) * -1);
+  margin-bottom: var(--space-4);
+}
+
+/* A flag is written in square brackets. */
+.flag {
+  color: var(--text);
+}
+
+.flag::before {
+  content: "[";
+}
+
+.flag::after {
+  content: "]";
+}
+
+/* ---------- Rows: a list of entries or cards ---------- */
+
+.who,
+.snippet {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.snippet {
+  color: var(--muted);
+}
+
+.when {
+  font-size: var(--text-small);
+  color: var(--muted);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.rows {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border-top: var(--rule);
+  list-style: none;
+}
+
+.group + .rows {
+  border-top: 0;
+}
+
+.rows > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--name-width) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "who what when"
+    ".   meta meta";
+  align-items: baseline;
+  column-gap: var(--space-3);
+  max-width: none;
+  margin: 0;
+  padding: var(--space-2) 0;
+  border-bottom: var(--rule);
+}
+
+.rows .who {
+  grid-area: who;
+}
+
+.rows .what {
+  grid-area: what;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rows .what .snippet {
+  margin-left: var(--space-2);
+}
+
+.rows .when {
+  grid-area: when;
+}
+
+.rows .meta {
+  grid-area: meta;
+}
+
+.rows > .unread :is(.who, .what a) {
+  font-weight: 700;
+}
+
+/* The whole row opens what its title links to. Links in the line under it still work. */
+.rows .what a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.rows .meta a {
+  position: relative;
+  z-index: 1;
+}
+
+.rows > li:is(:has(.what a:hover), [data-show~="hover"]) {
+  background: var(--surface);
+}
+
+@media (max-width: 40rem) {
+  .rows > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "who  when"
+      "what what"
+      "meta meta";
+  }
+
+  .rows .what {
+    white-space: normal;
+  }
+
+  .rows .what .snippet {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+/* A heading between groups of rows. It stays in sight while its group scrolls. */
+.group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) 0;
+  border-bottom: var(--rule-strong);
+  font-size: var(--text-body);
+  font-weight: 700;
+  background: var(--page);
+}
+
+/* ---------- Named values: the fields of an entry, the attributes of a card ---------- */
+
+.values {
+  margin: 0 0 var(--space-5);
+  border-top: var(--rule);
+}
+
+.values > div {
+  display: grid;
+  grid-template-columns: var(--name-width) minmax(0, 1fr) auto;
+  grid-template-areas: "name value do";
+  column-gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--rule);
+}
+
+.values dt {
+  grid-area: name;
+  font-weight: 700;
+}
+
+.values dd {
+  grid-area: value;
+}
+
+.values dd.do {
+  grid-area: do;
+}
+
+.values .note {
+  display: block;
+}
+
+/* The link at the end of a named value is easier to hit than its words are tall. */
+.values .do a {
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .values > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name  do"
+      "value value";
+  }
+}
+
+/* A value that was looked for and not found: a blank, as on a paper form. */
+.gap {
+  display: inline-block;
+  min-width: 10rem;
+  border-bottom: 2px dashed var(--line);
+  color: var(--muted);
+}
+
+/* ---------- Notices: something the page has to tell you ---------- */
+
+.notice {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border-left: var(--space-2) solid var(--line);
+}
+
+.notice > :first-child {
+  margin-top: 0;
+}
+
+.notice > :last-child {
+  margin-bottom: 0;
+}
+
+.notice > :is(table, .scroll) {
+  max-width: var(--measure);
+}
+
+/* It is waiting for you to decide. */
+.notice.decide {
+  border-left-color: var(--text);
+}
+
+/* Something is not working. */
+.notice.problem {
+  border-left-color: var(--problem);
+}
+
+/* ---------- Buttons side by side ---------- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+/* ---------- Search: one box and its button on one line ---------- */
+
+.search {
+  display: flex;
+  gap: var(--space-2);
+  max-width: var(--measure);
+  margin: 0 0 var(--space-3);
+}
+
+.search input {
+  flex: 1;
+}
+
+/* ---------- An entry in its thread: folded to one line, or open ---------- */
+
+.entry {
+  margin: 0;
+  border-bottom: var(--rule);
+}
+
+.entry > summary {
+  display: grid;
+  grid-template-columns: 1rem var(--name-width) minmax(0, 1fr) auto;
+  grid-template-areas: "fold who snippet when";
+  align-items: baseline;
+  column-gap: var(--space-2);
+  width: auto;
+  min-height: var(--touch);
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.entry > summary::-webkit-details-marker {
+  display: none;
+}
+
+.entry > summary::before {
+  content: "\25B6\FE0E";
+  grid-area: fold;
+  font-size: 0.7em;
+}
+
+.entry[open] > summary::before {
+  content: "\25BC";
+}
+
+.entry > summary .who {
+  grid-area: who;
+  font-weight: 700;
+}
+
+.entry > summary .snippet {
+  grid-area: snippet;
+}
+
+.entry > summary .when {
+  grid-area: when;
+}
+
+.entry[open] > summary .snippet {
+  visibility: hidden;
+}
+
+.entry > summary:is(:hover, [data-show~="hover"]) {
+  background: var(--surface);
+}
+
+.entry > :not(summary) {
+  margin-left: calc(1rem + var(--space-2));
+}
+
+.entry > :last-child:not(summary) {
+  margin-bottom: var(--space-4);
+}
+
+@media (max-width: 40rem) {
+  .entry > summary {
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "fold who     when"
+      ".    snippet snippet";
+  }
+
+  .entry[open] > summary .snippet {
+    display: none;
+  }
+
+  .entry > :not(summary) {
+    margin-left: 0;
+  }
+}
+
+/* ---------- Nothing to show ---------- */
+
+.empty {
+  padding: var(--space-5) 0;
+  color: var(--muted);
+}
