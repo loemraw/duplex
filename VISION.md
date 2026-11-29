@@ -1,7 +1,6 @@
 # duplex: vision and requirements
 
-> Nothing is built yet. This document says what duplex is to become. It decides no
-> architecture.
+> This document says what duplex is to become. It decides no architecture.
 
 ## Vision
 
