@@ -42,20 +42,26 @@ data, a new type of card or a new model is added by plugging it in.
 
 | Term | Meaning |
 |---|---|
-| Source | An external service or data stream: an email account, WhatsApp, a bank, a calendar. |
+| Source | An external service or data stream: a mail provider, WhatsApp, a bank, a calendar service. |
+| Account | One login at a source: one mailbox, one phone number. A source can have several. |
 | Connector | The process that owns one source. It holds the source's credentials, reports what is in it and carries out actions on it. |
 | Entry | One thing a source reports: a message, a reaction, a transaction, a calendar event, a document. |
 | Kind | What an entry is. The kind decides an entry's fields, the view it opens in and the actions it supports. Mail and chat are kinds; so are transaction and calendar event. |
+| Field | A named value on an entry, stated by its source and read by code. A kind defines which fields its entries have. |
 | Thread | The source's own grouping of entries: an email thread, a chat. |
-| Handle | An address an entry is from or to: an email address, a phone number, an account id. |
+| Handle | An address an entry is from or to: an email address, a phone number, a user id on a chat service. |
 | Contact | A person or organization the user deals with, across all of its handles. |
 | Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, attributes and a link to every entry it was built from. |
-| Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
-| Role | A job done by a model, such as marking what an entry is, filling a card's attributes or gathering entries into a card. |
-| Field | A named value on an entry, stated by its source and read by code. A kind defines which fields its entries have. |
 | Attribute | A named value on a card, concluded by the card from its entries. A card type defines which attributes its cards have. |
+| Flag | A model's judgment of what one entry is to the user: from a person, a receipt, a promotion, a sign-in code. An entry can have several. Flags are kept beside the entry, not in it, and are used to filter, never to hide. |
+| Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
+| Role | A job done by a model, such as flagging what an entry is, filling a card's attributes or gathering entries into a card. |
+| Configuration | A model together with its instructions and parameters. One configuration is assigned to each role, and it is the unit that is recorded, scored and compared. |
+| Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
 | Version | The definition of a kind or a card type at one point in its life: the fields or attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
+| Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
 | Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
+| Dataset | Everything duplex keeps: entries, contacts, cards and flags, the user's corrections, and the patches that record every change. |
 
 ## Requirements
 
@@ -68,9 +74,9 @@ data, a new type of card or a new model is added by plugging it in.
 - **Everything, whole.** Every entry a source provides is stored, with its attachments and
   media, whatever any model thinks of it. The source's original form is kept beside the
   parsed one, so an entry can be parsed again when duplex learns to read more of it.
-- **History is decided per source.** How far back a source reaches is settled source by
-  source. One brings in everything it holds; another starts from the day it is connected,
-  because its history cannot be had or is not worth having.
+- **How far back is decided per source.** How far back a source reaches is settled source
+  by source. One brings in everything it holds; another starts from the day it is
+  connected, because what came before cannot be had or is not worth having.
 - **Current.** New entries arrive without the user doing anything: within seconds for
   communication, at the source's own rhythm for the rest.
 - **What others do later arrives too.** When someone edits, unsends or reacts to a message,
@@ -103,7 +109,7 @@ data, a new type of card or a new model is added by plugging it in.
   confirms, merges and splits.
 - **Own dates.** Something with a date of its own (a flight, a due date, an appointment) is
   found by that date, not by when the message about it arrived.
-- **Traceable.** Every derived fact (a card, an attribute, a mark, a merge) leads back to
+- **Traceable.** Every derived fact (a card, an attribute, a flag, a merge) leads back to
   the entries it came from and to who decided it: the user, or a model and which one.
 - **Open.** The user can read the dataset with their own tools and export all of it.
 - **Sized for a lifetime.** The dataset holds decades of one person's data and stays fast at
@@ -152,12 +158,12 @@ data, a new type of card or a new model is added by plugging it in.
   draws on any source and any kind: a trip holds the airline's and the hotel's emails, the
   chat that planned it, the charges on the card and the calendar events.
 - **Cards within cards.** A trip has its flights and its stay; a purchase has its shipment.
-- **Marked.** Each entry is marked with what it is to the user: from a person, a receipt, a
-  promotion, a newsletter, a sign-in code. Views filter on the marks. A mark never removes
-  an entry.
+- **Flagged.** Each entry is flagged with what it is to the user: from a person, a receipt,
+  a promotion, a newsletter, a sign-in code. Views filter on the flags. A flag never
+  removes an entry.
 - **Attention.** duplex says what is waiting on the user: a message that needs a reply, a
   bill coming due, a trip coming up.
-- **Correctable.** The user can change anything a model decided: an attribute, a mark,
+- **Correctable.** The user can change anything a model decided: an attribute, a flag,
   which card an entry is on, whether two cards are one, whether a card should exist. A
   correction is never overwritten by a model or an upgrade.
 - **Unsure means empty.** A model that is not sure leaves an attribute empty or an entry off
@@ -178,8 +184,8 @@ data, a new type of card or a new model is added by plugging it in.
 - **A view per kind.** Each kind opens in a view made for it. Mail: a thread view with
   quoted text folded, original formatting and recipients. Chat: a timeline with reactions,
   replies and read state.
-- **Across sources.** A kind's view spans every source of that kind: all mail accounts
-  together, every chat service in one list, narrowable to one source.
+- **Across sources.** A kind's view spans every source and account of that kind: all mail
+  accounts together, every chat service in one list, narrowable to one.
 - **Cards on top.** Cards are a layer over the entries. An entry shows the cards it is on. A
   card shows every entry it holds, each opening in the view of its own kind.
 - **By contact.** Everything exchanged with one contact, across sources, in one place.
@@ -195,12 +201,12 @@ data, a new type of card or a new model is added by plugging it in.
 
 - **Full client.** For communication, duplex does what the source's own app does: start a
   conversation, reply, reply to all, forward, react, edit, unsend, open and send
-  attachments, mark read and unread, archive, delete, flag, mute. Daily use does not require
+  attachments, mark read and unread, archive, delete, star, mute. Daily use does not require
   opening the other app.
 - **What others see goes through the source.** A send, a reply, a forward, a reaction, an
   edit or an unsend is carried out by the connector that owns the source and reaches the
   other side as if it had been done in the source's own app.
-- **Organizing is duplex's own.** Read, archived, deleted, flagged and muted are states
+- **Organizing is duplex's own.** Read, archived, deleted, starred and muted are states
   duplex keeps, and they hold in duplex whatever the source says. Something the user deletes
   no longer appears anywhere in duplex except its history, from which it can be restored.
   duplex does not have to carry these states back to the source or follow what the user
@@ -221,16 +227,16 @@ data, a new type of card or a new model is added by plugging it in.
   is given and the shape of what it returns. duplex depends on the contract, never on a
   particular model.
 - **Any model.** Any model that fulfils a role's contract can be assigned to it, local or
-  cloud, by configuration, role by role.
+  cloud, role by role, by changing a setting.
 - **Configurations.** What is assigned, recorded and compared is a configuration: a model
   together with its instructions and parameters.
 - **Every run recorded.** A model run records its configuration, duration, cost and result.
 - **Scored against the user.** The user's corrections are the answer key. Each configuration
   has running numbers per role: how often it agreed with the user, how fast, at what cost.
 - **Experiments.** A candidate configuration can be run on the same entries as the current
-  one, over stored history or beside it on new entries, and the two compared side by side.
-  An experiment changes nothing the user sees and touches no source. Promoting the candidate
-  is a configuration change.
+  one, over stored entries or beside it on new ones, and the two compared side by side. An
+  experiment changes nothing the user sees and touches no source. Promoting the candidate
+  means assigning it to the role.
 - **The user chooses what a cloud model sees.** For each model outside the user's network,
   the user chooses which sources and kinds it may be given. The default is none.
 - **Models only read.** A model is given entries and returns an answer. It has no access to
@@ -260,7 +266,7 @@ the second kind is built, not before.
 ### Operation
 
 - **Self-hosted, single user.** duplex runs on the user's hardware behind the user's own
-  authenticating proxy. No accounts, no telemetry.
+  authenticating proxy. No sign-in of its own, no telemetry.
 - **What leaves.** Data leaves the user's network only as an action the user took or as
   input to a model the user allowed. Showing an entry never contacts a third party unless
   the user asks: remote content in mail stays blocked.
