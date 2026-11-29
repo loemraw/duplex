@@ -1,6 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import type { EntryRow } from './data/index.ts';
-import { groupByDay } from './rows.ts';
+import { facts, groupByDay, opens } from './rows.ts';
+
+describe('facts', () => {
+	it('lists everything in order', () => {
+		const full: EntryRow = {
+			...row('x', '2026-11-28T09:00'),
+			threadId: 't-x',
+			inThread: 4,
+			attachments: 12,
+			starred: true,
+			flags: [
+				{ id: 'a', name: 'from a person' },
+				{ id: 'b', name: 'needs a reply' }
+			],
+			cards: [
+				{ id: 'trip', type: 'Trip', title: 'Lisbon, 11 to 15 December' },
+				{ id: 'bill', type: 'Bill', title: 'Fernhill Energy, due 4 December' }
+			]
+		};
+		expect(facts(full)).toEqual([
+			{ kind: 'text', text: 'Mail' },
+			{ kind: 'text', text: '4 in thread' },
+			{ kind: 'text', text: '12 attachments' },
+			{ kind: 'flag', name: 'from a person' },
+			{ kind: 'flag', name: 'needs a reply' },
+			{ kind: 'text', text: 'Starred' },
+			{ kind: 'card', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' },
+			{ kind: 'card', text: 'Bill: Fernhill Energy, due 4 December', href: '/cards/bill' }
+		]);
+	});
+
+	it('writes one attachment in the singular', () => {
+		expect(facts({ ...row('x', '2026-11-28T09:00'), attachments: 1 })).toEqual([
+			{ kind: 'text', text: 'Mail' },
+			{ kind: 'text', text: '1 attachment' }
+		]);
+	});
+
+	it('lists only the entry type when nothing else applies', () => {
+		expect(facts(row('x', '2026-11-28T09:00'))).toEqual([{ kind: 'text', text: 'Mail' }]);
+	});
+});
+
+describe('opens', () => {
+	it('leads to the thread, or to the entry that stands alone', () => {
+		expect(opens({ ...row('e1', '2026-11-28T09:00'), threadId: 't-dinner' })).toBe('/threads/t-dinner');
+		expect(opens(row('e11', '2026-11-28T09:00'))).toBe('/entries/e11');
+	});
+});
 
 const now = '2026-11-28T10:00';
 

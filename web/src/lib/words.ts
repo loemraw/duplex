@@ -57,3 +57,16 @@ export function day(at: string, now: string): string {
 export function count(n: number, one: string, many: string): string {
 	return `${n} ${n === 1 ? one : many}`;
 }
+
+/** When something arrived, as a sentence says it. */
+export function arrivedWhen(at: string, now: string): string {
+	const name = day(at, now);
+	if (name === 'Today') return `at ${time(at)}`;
+	if (name === 'Yesterday') return `yesterday at ${time(at)}`;
+	return `on ${name} at ${time(at)}`;
+}
+
+/** How many entries wait on a model that cannot be reached. */
+export function waitingEntries(n: number): string {
+	return `${count(n, 'entry', 'entries')} ${n === 1 ? 'is' : 'are'} waiting to be understood, and will be when it returns.`;
+}

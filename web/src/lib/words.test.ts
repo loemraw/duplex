@@ -1,5 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { count, day, time } from './words.ts';
+import { arrivedWhen, count, day, time, waitingEntries } from './words.ts';
+
+describe('the test environment', () => {
+	it('runs in a time zone behind UTC', () => {
+		expect(new Date(2026, 0, 1).getTimezoneOffset()).toBeGreaterThan(0);
+	});
+});
+
+describe('arrivedWhen', () => {
+	it('says a time on the same day', () => {
+		expect(arrivedWhen('2026-11-28T09:42', '2026-11-28T10:00')).toBe('at 9:42am');
+	});
+
+	it('says the day before', () => {
+		expect(arrivedWhen('2026-11-27T18:20', '2026-11-28T10:00')).toBe('yesterday at 6:20pm');
+	});
+
+	it('names an older day in the same year', () => {
+		expect(arrivedWhen('2026-11-26T18:20', '2026-11-28T10:00')).toBe('on Thursday 26 November at 6:20pm');
+	});
+
+	it('says the day before across a year boundary', () => {
+		expect(arrivedWhen('2025-12-31T23:10', '2026-01-01T08:00')).toBe('yesterday at 11:10pm');
+	});
+
+	it('adds the year for an older day in another year', () => {
+		expect(arrivedWhen('2025-12-31T23:10', '2026-01-02T08:00')).toBe(
+			'on Wednesday 31 December 2025 at 11:10pm'
+		);
+	});
+});
+
+describe('waitingEntries', () => {
+	it('agrees with the number', () => {
+		expect(waitingEntries(3)).toBe('3 entries are waiting to be understood, and will be when it returns.');
+		expect(waitingEntries(1)).toBe('1 entry is waiting to be understood, and will be when it returns.');
+		expect(waitingEntries(0)).toBe('0 entries are waiting to be understood, and will be when it returns.');
+	});
+});
 
 describe('time', () => {
 	it('writes hours and minutes with am or pm', () => {

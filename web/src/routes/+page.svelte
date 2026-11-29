@@ -1,20 +1,14 @@
 <script lang="ts">
+	import { choices } from '#lib/choices.ts';
 	import EntryRows from '#lib/EntryRows.svelte';
 	import { groupByDay } from '#lib/rows.ts';
-	import { count } from '#lib/words.ts';
-	import type { Flag } from '#lib/data/index.ts';
+	import { waitingEntries } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const groups = $derived(groupByDay(data.view.rows, data.view.now));
 	const chosenFlag = $derived(data.view.flags.find((f) => f.id === data.flag));
-
-	/** A flag as a choice: its name, and how many entries wait on the user under it. */
-	const choice = (flag: Flag) =>
-		flag.name.charAt(0).toUpperCase() +
-		flag.name.slice(1) +
-		(flag.waiting ? ` (${flag.waiting})` : '');
 </script>
 
 <svelte:head>
@@ -26,16 +20,14 @@
 
 	{#each data.status.unreachableModels as model (model.name)}
 		<div class="notice problem">
-			<p><strong>The model {model.name} cannot be reached.</strong> {count(model.waiting, 'entry', 'entries')} {model.waiting === 1 ? 'is' : 'are'} waiting to be understood, and will be when it returns. <a href="/status">Status</a></p>
+			<p><strong>The model {model.name} cannot be reached.</strong> {waitingEntries(model.waiting)} <a href="/status">Status</a></p>
 		</div>
 	{/each}
 
 	<nav aria-label="Show">
-		<a href="/" aria-current={!data.archived && !chosenFlag ? 'true' : undefined}>All</a>
-		{#each data.view.flags as flag (flag.id)}
-			<a href="/?flag={flag.id}" aria-current={flag.id === data.flag ? 'true' : undefined}>{choice(flag)}</a>
+		{#each choices(data.view.flags, data.flag, data.archived) as choice (choice.href)}
+			<a href={choice.href} aria-current={choice.current ? 'true' : undefined}>{choice.name}</a>
 		{/each}
-		<a href="/?show=archived" aria-current={data.archived ? 'true' : undefined}>Archived</a>
 	</nav>
 
 	{#each groups as group (group.day)}

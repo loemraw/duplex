@@ -1,5 +1,5 @@
 import type { EntryRow } from '#lib/data/index.ts';
-import { day } from '#lib/words.ts';
+import { count, day } from '#lib/words.ts';
 
 /** Rows that arrived on the same day, under the name of that day. */
 export interface DayGroup {
@@ -17,4 +17,30 @@ export function groupByDay(rows: EntryRow[], now: string): DayGroup[] {
 		else groups.push({ day: name, rows: [row] });
 	}
 	return groups;
+}
+
+/** One item in a row's line of facts. */
+export type Fact =
+	| { kind: 'text'; text: string }
+	| { kind: 'flag'; name: string }
+	| { kind: 'card'; text: string; href: string };
+
+/** A row's line of facts, in the order the interface writes them. */
+export function facts(row: EntryRow): Fact[] {
+	const list: Fact[] = [{ kind: 'text', text: row.entryType }];
+	if (row.inThread > 1) list.push({ kind: 'text', text: `${row.inThread} in thread` });
+	if (row.attachments > 0) {
+		list.push({ kind: 'text', text: count(row.attachments, 'attachment', 'attachments') });
+	}
+	for (const flag of row.flags) list.push({ kind: 'flag', name: flag.name });
+	if (row.starred) list.push({ kind: 'text', text: 'Starred' });
+	for (const card of row.cards) {
+		list.push({ kind: 'card', text: `${card.type}: ${card.title}`, href: `/cards/${card.id}` });
+	}
+	return list;
+}
+
+/** Where a row's title leads: its thread, or the entry itself when it stands alone. */
+export function opens(row: EntryRow): string {
+	return row.threadId ? `/threads/${row.threadId}` : `/entries/${row.id}`;
 }
