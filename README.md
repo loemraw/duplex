@@ -5,6 +5,8 @@ messages and every other personal data stream, kept as one dataset on my own har
 
 > duplex is being built in small pieces. [`VISION.md`](VISION.md) says what it is to become.
 
+[`DATASET.md`](DATASET.md) says how the dataset is laid out and how to read it.
+
 ## Development
 
 duplex is written in Python and managed with [uv](https://docs.astral.sh/uv/).
