@@ -27,8 +27,8 @@ data, a new type of card or a new model is added by plugging it in.
    state is the one that counts. It does not chase the state of other apps.
 4. **Models propose, the user decides.** Understanding is a layer over the data. It can be
    wrong, corrected, run again and replaced without touching what was taken in.
-5. **Missing is better than wrong.** When duplex is not sure, it leaves a gap and shows it as
-   a gap. Nothing already understood is rewritten unless the user asks.
+5. **Missing is better than wrong.** When duplex is not sure, it leaves a gap and shows it
+   as a gap. Nothing already understood is rewritten unless the user asks.
 6. **Every change is recorded and can be undone.** Nothing is overwritten. The dataset keeps
    its whole history: what changed, who changed it and when.
 7. **Only the user acts.** Nothing is sent or changed in a source except by an explicit user
@@ -53,7 +53,7 @@ data, a new type of card or a new model is added by plugging it in.
 | Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
 | Role | A job done by a model, such as marking what an entry is, filling a card's attributes or gathering entries into a card. |
 | Version | The definition of a kind or a card type at one point in its life: the attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
-| Change | One recorded modification of the dataset: what was changed, from what to what, by whom (the user, a connector or a model) and when. |
+| Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. A patch is as small as one correction or as large as a whole re-run. |
 
 ## Requirements
 
@@ -108,8 +108,12 @@ data, a new type of card or a new model is added by plugging it in.
 - **Kinds and card types have versions.** When the attributes of a kind or a card type
   change, that is a new numbered version. Every entry and every card records the version it
   was made under. A new model or new instructions is not a new version.
-- **A version only adds.** A new version adds attributes. It does not rename or remove
-  existing ones or change what they mean, so one query and one view cover every version.
+- **An attribute keeps its name and meaning.** A version can add attributes and remove
+  them. It never renames one or changes what it means, so a name means the same thing in
+  every version that has it, and a query over an attribute covers exactly those versions.
+- **Display names are separate.** The interface shows each attribute under a display name.
+  Changing a display name changes it everywhere in the interface and nothing in the data,
+  and is not a new version.
 - **Old versions stay as they are.** An entry or card made under an older version remains
   valid. It does not show the attributes that came later, and it says that it can be
   upgraded.
@@ -119,14 +123,13 @@ data, a new type of card or a new model is added by plugging it in.
 - **Missing is told apart from empty.** An attribute that was never looked for is distinct
   from one that was looked for and not found. Counts and totals say how many entries or
   cards they leave out for lacking an attribute.
-- **Every change is recorded.** Whatever changes the dataset is recorded as a change: what
-  was changed, from what to what, by whom (the user, a connector, or a model and its
-  configuration) and when.
-- **Nothing is overwritten.** A change adds to the history. The earlier state stays and can
+- **Every change is a patch.** Whatever changes the dataset is recorded as a patch: what it
+  changed, from what to what, by whom (the user, a connector, or a model and its
+  configuration) and when. A whole re-run is one patch.
+- **Nothing is overwritten.** A patch adds to the history. The earlier state stays and can
   be looked at, and the dataset can be seen as it stood at an earlier time.
-- **Any change can be undone.** One change, or all the changes made in one step, such as a
-  whole re-run. Undoing a model's change never discards what the user did afterwards. What
-  has left duplex cannot be undone: a sent message stays sent.
+- **Any patch can be undone.** Undoing a patch made by a model never discards what the user
+  did afterwards. What has left duplex cannot be undone: a sent message stays sent.
 
 ### Understanding
 
@@ -149,9 +152,9 @@ data, a new type of card or a new model is added by plugging it in.
 - **Changes apply forward.** A new model, new instructions or a new version of a card type
   applies to what is taken in from then on. Nothing already understood changes on its own.
 - **Re-running is the user's choice.** The user can have understanding run again over a
-  chosen part of history: one card, one card type, one source, a span of time. What it
-  would change is shown against what is there now, and the user applies all of it, part of
-  it or none.
+  chosen part of history: one card, one card type, one source, a span of time. The result
+  is a patch shown against what is there now, and the user applies all of it, part of it or
+  none.
 - **Never in the way.** Storing and showing an entry never waits on a model. When a model is
   unavailable, entries keep arriving and are understood when it returns.
 
