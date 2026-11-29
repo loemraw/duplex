@@ -155,9 +155,11 @@ data, a new type of card or a new model is added by plugging it in.
   - Any existing value it would alter is shown to the user before it is applied.
 - A field or attribute that was never looked for is distinct from one that was looked for
   and not found.
-- Anything computed from several entries or cards says what it left out for lacking a field
-  or attribute.
-  - That covers a list, a count and a total.
+- A result computed over several entries or cards says how many of them it could not
+  include.
+  - A total of trip costs says how many trips have no cost.
+  - A list filtered or sorted by an attribute shows the cards that lack it as not filled.
+  - A trip's cost added up from its flights and stays says when one of them has no cost.
 - Whatever changes the dataset is recorded as a patch.
   - A patch says what it changed, from what to what, by whom and when.
   - Everything one step changes is one patch.
