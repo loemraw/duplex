@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { act } from '#lib/data/index.ts';
 	import type { Organize, Outcome, Thread } from '#lib/data/index.ts';
 	import Facts from '#lib/Facts.svelte';
@@ -71,9 +71,17 @@
 		to = 'everyone';
 	}
 
-	// A reply on its way is looked at again until it settles, so a reader who left and came
-	// back sees what became of it. A reply that was sent clears the form; one that was not
-	// sent hands its words back to be changed.
+	/** Whether this view has been taken off the page. A press can settle after that. */
+	let gone = false;
+	onDestroy(() => {
+		gone = true;
+	});
+
+	/** How many presses have ended not sent. A new notice is made each time. */
+	let notSentCount = $state(0);
+
+	// A reply that was sent clears the form once it settles; one that was not sent hands its
+	// words back to be changed.
 	let seen: 'sending' | 'not-sent' | 'unsure' | null = null;
 	$effect(() => {
 		const state = thread.pending?.state ?? null;
@@ -86,29 +94,35 @@
 			to = thread.pending.to;
 		}
 		seen = state;
-		if (state !== 'sending') return;
-		const timer = setTimeout(() => void refreshAll(), 500);
-		return () => clearTimeout(timer);
 	});
 
-	/** Starts an action that sends, shows what the data says at once, and settles with it. */
+	/**
+	 * Starts an action that sends, shows what the data says at once, and settles with it. The
+	 * page loads the data again when it settles even if this view is gone by then, and a view
+	 * that is gone does nothing else.
+	 */
 	async function sending(which: 'send' | 'again', start: () => Promise<Outcome>) {
 		local = which;
 		rejected = null;
 		said = '';
+		let result: Outcome;
 		try {
-			const outcome = start();
+			const started = start();
 			await refreshAll();
-			const result = await outcome;
+			result = await started;
 			await refreshAll();
-			if (result.kind === 'done') {
-				sendAnother();
-				said = sent();
-			} else if (result.kind === 'failed' && thread.pending?.state !== 'not-sent') {
-				rejected = result.why;
-			}
 		} finally {
-			local = null;
+			// Whatever happened, the press is over, so the buttons work again.
+			if (!gone) local = null;
+		}
+		if (gone) return;
+		if (result.kind === 'done') {
+			sendAnother();
+			said = sent();
+		} else if (thread.pending === null && result.kind === 'failed') {
+			rejected = result.why;
+		} else if (thread.pending?.state === 'not-sent') {
+			notSentCount++;
 		}
 	}
 
@@ -135,11 +149,12 @@
 		rejected = null;
 		said = '';
 		const outcome = await act({ id: newId(), kind: 'leave', thread: thread.id });
+		await refreshAll();
+		if (gone) return;
 		if (outcome.kind === 'failed') {
 			rejected = outcome.why;
 			return;
 		}
-		await refreshAll();
 		sendAnother();
 		said = left();
 	}
@@ -275,18 +290,20 @@
 				{/if}
 				<textarea id="message" name="message" value={shownWords} bind:this={message} readonly={locked} aria-invalid={problem !== null ? 'true' : undefined} aria-describedby={problem !== null ? 'message-problem' : undefined} oninput={(event) => { words = event.currentTarget.value; problem = null; }}></textarea>
 			</div>
-			{#if rejected !== null}
+			{#if rejected !== null && pending === null}
 				<div class="notice problem" role="alert">
 					<p><strong>Your reply was not sent.</strong> {rejected}</p>
 				</div>
 			{/if}
 			{#if pending?.state === 'not-sent'}
-				<div class="notice problem" role="alert">
-					<p><strong>Your reply was not sent.</strong> {pending.why}</p>
-					<div class="actions">
-						<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
+				{#key notSentCount}
+					<div class="notice problem" role="alert">
+						<p><strong>Your reply was not sent.</strong> {pending.why}</p>
+						<div class="actions">
+							<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
+						</div>
 					</div>
-				</div>
+				{/key}
 			{/if}
 			{#if pending?.state === 'unsure'}
 				<div class="notice decide" role="alert">

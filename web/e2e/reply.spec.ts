@@ -367,3 +367,43 @@ test('ignores the second click of a double click on Send again', async ({ page }
 	await button(page, 'Send again').click();
 	await expect(page.getByText('It is still not known whether it was sent.')).toBeVisible();
 });
+
+test('does not call an unsure reply not sent', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Lose track of this, then fail.');
+	await button(page, 'Send again').click();
+	await expect(page.getByText('Sending it again did not work.')).toBeVisible();
+	await expect(page.getByText('Your reply was not sent.')).toHaveCount(0);
+	await expect(page.getByRole('main').locator('.notice')).toHaveCount(1);
+
+	await page.getByRole('link', { name: 'Back to entries' }).click();
+	await expect(
+		page.locator('.notice', { hasText: 'A reply may or may not have been sent.' })
+	).toBeVisible();
+});
+
+test('announces a second refusal', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Fail to send this.');
+	const refusal = page.getByRole('alert').filter({ hasText: 'Your reply was not sent.' });
+	await expect(refusal).toBeVisible();
+	await refusal.evaluate((element) => {
+		element.dataset.seen = 'yes';
+	});
+
+	await button(page, 'Send').click();
+	await expect(button(page, 'Send')).toBeVisible();
+	await expect(refusal).toBeVisible();
+	await expect(refusal).not.toHaveAttribute('data-seen', 'yes');
+});
+
+test('hands back the choice of a reply that was not sent', async ({ page }) => {
+	await open(page, dinner);
+	await page.getByRole('radio', { name: 'Marta Oliveira only' }).check();
+	await reply(page, 'Fail to send this slowly.');
+	await page.getByRole('link', { name: 'Back to entries' }).click();
+	await expect(page.getByText('A reply was not sent.')).toBeVisible();
+	await page.getByRole('link', { name: 'Dinner on the Saturday?', exact: true }).click();
+	await expect(page.getByRole('radio', { name: 'Marta Oliveira only' })).toBeChecked();
+	await expect(message(page)).toHaveValue('Fail to send this slowly.');
+});
