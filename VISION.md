@@ -40,7 +40,7 @@ type, a new card type or a new model is added by plugging it in.
    - Nothing is sent or changed in a source except by an explicit user action.
 8. No model is built in.
    - Any model can do a job, local or cloud, and can be swapped for another.
-   - duplex keeps the numbers that say which one should.
+   - A score against the user's corrections says which one should.
 9. It is mine.
    - It runs on the user's hardware, for one user.
    - Data leaves only by the user's choice.
@@ -61,11 +61,13 @@ type, a new card type or a new model is added by plugging it in.
 | Card | One thing in the user's life that entries are about: a trip, a purchase, a bill. A card has a type, attributes and a link to every entry it was built from. |
 | Card type | The definition of one sort of card, such as trip or flight. It states its attributes and what each means, which of them identify a card, and what belongs on such a card. It is written once, in plain language, for every model. |
 | Attribute | A named value on a card, concluded by the card from its entries. A card type defines which attributes its cards have. |
-| Flag | A model's judgment of what one entry is to the user: from a person, a receipt, a promotion, a sign-in code. An entry can have several. Flags are kept beside the entry, not in it, and are used to filter, never to hide. |
+| Flag | A yes-or-no judgment by a model about how one entry should be treated when it is shown: whether it is from a person, a promotion, a newsletter or a sign-in code, or needs a reply. A flag never says what an entry is about, which is a card's job. An entry can have several. Flags are kept beside the entry, not in it, and are used to filter, never to hide. |
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
-| Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role, and each is recorded and scored on its own. |
+| Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role. |
 | Instruction addition | Extra instructions for one model on one card type or flag, to help that model where it needs it. A card type or flag can have one for each model. It never changes what an attribute or a flag means. |
+| Setup | Everything that decides how understanding is produced at one moment: the model assigned to each role with its parameters, the instruction additions, and the card types and flags as defined. |
+| Score | A measure of how well a setup's answers agree with the user's corrections, taken at one point in the history. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive. |
 | Version | An entry type or a card type as it stood at one point in its life: the fields or attributes it had. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
 | Upgrade | Moving one entry or card from the version it was made under to the newest. An upgraded entry has its original form read again by code; an upgraded card understands its entries again. Only the user starts one. |
@@ -207,12 +209,16 @@ type, a new card type or a new model is added by plugging it in.
 - Every card stands on its own.
   - A trip and its flights are separate cards that hold some of the same entries.
   - A card shows the other cards that share an entry with it.
-- Each entry is flagged with what it is to the user.
-  - Examples are from a person, a receipt, a promotion, a newsletter and a sign-in code.
-  - Views filter on flags.
-  - A flag never removes an entry.
+- A flag says how an entry should be treated when it is shown, and a card says what it is
+  about.
+  - A flag is a yes-or-no judgment about one entry: from a person, a promotion, a
+    newsletter, a sign-in code, needs a reply.
+  - A flag has no values to keep and never spans entries.
+  - Anything with values to keep, such as a receipt with its total, is a card type.
+  - Views filter on flags, and a flag never removes an entry.
 - duplex says what is waiting on the user.
-  - Examples are a message that needs a reply, a bill coming due and a trip coming up.
+  - A message that needs a reply is found by a flag.
+  - A bill coming due and a trip coming up are found by the dates on their cards.
 - The user can change anything a model decided.
   - That covers an attribute, a flag, which cards an entry is on, whether two cards are one
     and whether a card should exist.
@@ -312,18 +318,19 @@ type, a new card type or a new model is added by plugging it in.
 - Any model that fulfils a role's contract can be assigned to it by changing a setting.
   - The model can be local or cloud.
   - Each role has its own.
-- Every model run records its model and parameters, what it was asked, any instruction
-  addition, and its duration, cost and result.
 - The user's corrections are the answer key.
-  - Each model has running numbers per role: how often it agreed with the user, how fast, at
-    what cost.
-  - The numbers can be told apart when a model's parameters or an instruction addition
-    change.
-- A candidate model can be run on the same entries as the current one, and the two compared.
-  - A candidate can be the same model with a different parameter or instruction addition.
-  - It can run over stored entries, or beside the current one on new entries.
-  - An experiment changes nothing the user sees and touches no source.
-  - Promoting a candidate means assigning it to the role.
+- A score measures a setup against the answer key.
+  - It says how often the answers agreed with the corrections, how long it took and what it
+    cost, role by role.
+  - A score can be taken for the current setup, or for an alternative such as another model
+    or other instruction additions.
+  - Taking a score changes nothing the user sees and touches no source.
+- A score is attached to the point in the history at which it was taken.
+  - The history shows which models were assigned and what the instruction additions were at
+    that point.
+  - A score for an alternative also records what it changed from the setup at that point.
+- Comparing two scores shows what a change did.
+  - Adopting an alternative is an ordinary change to the setup, made by the user.
 - The user chooses what a model outside their network may be given.
   - The choice is by source and by entry type.
   - The default is nothing.
