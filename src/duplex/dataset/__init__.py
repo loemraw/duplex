@@ -181,6 +181,25 @@ class Patch:
                 [*values, self.id],
             )
 
+    def add(self, table: str, **row: Value) -> int:
+        """Puts the row for a new thing, and returns the number the thing is given.
+
+        The table's key is one INTEGER column, and the new thing takes the next number in it.
+        """
+        facts = self._table(table)
+        if not facts.numbered:
+            raise ValueError(
+                f"{table}: a new thing is numbered only by a key of one INTEGER column"
+            )
+        (key,) = facts.key
+        if key in row:
+            raise ValueError(f"{table}: a new thing is given its {key}")
+        number: int = self._dataset._connection.execute(
+            f"SELECT coalesce(max({_quote(key)}), 0) + 1 FROM {_quote(table)}"
+        ).fetchone()[0]
+        self.put(table, **{key: number}, **row)
+        return number
+
     def remove(self, table: str, **key: Value) -> None:
         """Ends the current row for one thing, if there is one."""
         facts = self._table(table)
@@ -190,6 +209,14 @@ class Patch:
         if current is not None:
             with self._whole():
                 self._replace(facts, key, current)
+
+    def rows(self, table: str, **where: Value) -> list[sqlite3.Row]:
+        """The current rows of a table that have the given column values, in order of their key.
+
+        They include what the patch has changed so far.
+        """
+        self._table(table)
+        return _rows(self._dataset, table, where, "until IS NULL")
 
     def _table(self, name: str) -> _Table:
         if self._made:
@@ -281,16 +308,29 @@ class Snapshot:
 
     def rows(self, table: str, **where: Value) -> list[sqlite3.Row]:
         """The rows of a table that have the given column values, in order of their key."""
-        facts = self._dataset._table(table)
-        if extra := where.keys() - set(facts.data):
-            raise ValueError(f"{table}: rows cannot be found by {_names(sorted(extra))}")
-        conditions = ["since <= ?", "(until IS NULL OR until > ?)"]
-        conditions += [f"{_quote(column)} IS ?" for column in where]
-        return self._dataset._connection.execute(
-            f"SELECT * FROM {_quote(table)} WHERE {' AND '.join(conditions)}"
-            f" ORDER BY {_names(map(_quote, facts.key))}",
-            [self.patch, self.patch, *where.values()],
-        ).fetchall()
+        return _rows(
+            self._dataset,
+            table,
+            where,
+            "since <= ? AND (until IS NULL OR until > ?)",
+            self.patch,
+            self.patch,
+        )
+
+
+def _rows(
+    dataset: Dataset, table: str, where: dict[str, Value], standing: str, *parameters: Value
+) -> list[sqlite3.Row]:
+    """The rows of a table that meet a condition on since and until and have the column values."""
+    facts = dataset._table(table)
+    if extra := where.keys() - set(facts.data):
+        raise ValueError(f"{table}: rows cannot be found by {_names(sorted(extra))}")
+    conditions = [standing, *(f"{_quote(column)} IS ?" for column in where)]
+    return dataset._connection.execute(
+        f"SELECT * FROM {_quote(table)} WHERE {' AND '.join(conditions)}"
+        f" ORDER BY {_names(map(_quote, facts.key))}",
+        [*parameters, *where.values()],
+    ).fetchall()
 
 
 @dataclass(frozen=True)
@@ -302,6 +342,8 @@ class _Table:
     """The columns that identify what a row describes."""
     data: tuple[str, ...]
     """Every column but since and until, the key included."""
+    numbered: bool
+    """Whether the key is one INTEGER column, so that a new thing can be given a number."""
 
 
 def _create(connection: sqlite3.Connection, schema: str) -> None:
@@ -334,17 +376,18 @@ def _definitions(connection: sqlite3.Connection) -> list[tuple[str, ...]]:
 def _read_table(connection: sqlite3.Connection, name: str) -> _Table | None:
     """Reads a table's columns. Returns None if the table does not keep history."""
     columns = connection.execute(
-        'SELECT name, pk, "notnull" FROM pragma_table_info(?) ORDER BY cid', (name,)
+        'SELECT name, pk, "notnull", type FROM pragma_table_info(?) ORDER BY cid', (name,)
     ).fetchall()
-    names = [column for column, _, _ in columns]
+    names = [column for column, _, _, _ in columns]
     primary = sorted((column for column in columns if column[1]), key=lambda column: column[1])
-    key = [column for column, _, _ in primary]
+    key = [column for column, _, _, _ in primary]
     if "since" not in names or "until" not in names or len(key) < 2 or key[-1] != "since":
         return None
-    if not all(notnull for _, _, notnull in primary):
+    if not all(notnull for _, _, notnull, _ in primary):
         return None
     data = tuple(column for column in names if column not in ("since", "until"))
-    return _Table(name, tuple(key[:-1]), data)
+    numbered = len(key) == 2 and primary[0][3].upper() == "INTEGER"
+    return _Table(name, tuple(key[:-1]), data, numbered)
 
 
 def _guards(table: _Table) -> list[str]:

@@ -49,6 +49,16 @@ CREATE TABLE tone (
 ) STRICT;
 """
 
+WORD = """
+CREATE TABLE word (
+    spelling TEXT NOT NULL,
+    meaning TEXT,
+    since INTEGER NOT NULL REFERENCES patch (id),
+    until INTEGER REFERENCES patch (id),
+    PRIMARY KEY (spelling, since)
+) STRICT;
+"""
+
 START = datetime(2026, 11, 28, 12, tzinfo=UTC)
 
 
@@ -317,6 +327,10 @@ def test_a_patch_cannot_be_used_after_its_block_ends(dataset: Dataset) -> None:
             patch.put("note", id=2, text="second")
         with pytest.raises(RuntimeError, match="already made"):
             patch.remove("note", id=1)
+        with pytest.raises(RuntimeError, match="already made"):
+            patch.add("note", text="third")
+        with pytest.raises(RuntimeError, match="already made"):
+            patch.rows("note")
 
 
 def test_a_change_keeps_what_was_there_before(tmp_path: Path, dataset: Dataset) -> None:
@@ -335,6 +349,58 @@ def test_a_column_left_out_of_a_put_is_empty(dataset: Dataset) -> None:
     put(dataset, id=1, text="first")
     put(dataset, id=1)
     assert notes(dataset.snapshot()) == [(1, None)]
+
+
+def test_an_added_row_is_given_the_next_number(dataset: Dataset) -> None:
+    with dataset.patch(By.user()) as patch:
+        first = patch.add("note", text="one")
+        second = patch.add("note", text="two")
+    with dataset.patch(By.user()) as patch:
+        third = patch.add("note", text="three")
+    assert (first, second, third) == (1, 2, 3)
+    assert [(row["id"], row["text"]) for row in dataset.snapshot().rows("note")] == [
+        (1, "one"),
+        (2, "two"),
+        (3, "three"),
+    ]
+
+
+def test_a_removed_rows_number_is_not_given_again(dataset: Dataset) -> None:
+    with dataset.patch(By.user()) as patch:
+        patch.add("note", text="one")
+        patch.add("note", text="two")
+    with dataset.patch(By.user()) as patch:
+        patch.remove("note", id=2)
+    with dataset.patch(By.user()) as patch:
+        assert patch.add("note", text="three") == 3
+
+
+def test_a_number_given_in_a_block_that_failed_is_given_again(dataset: Dataset) -> None:
+    with pytest.raises(Failure), dataset.patch(By.user()) as patch:
+        assert patch.add("note", text="one") == 1
+        raise Failure
+    with dataset.patch(By.user()) as patch:
+        assert patch.add("note", text="one") == 1
+
+
+def test_add_refuses_a_key_and_a_table_whose_key_is_not_one_integer(dataset: Dataset) -> None:
+    with dataset.patch(By.user()) as patch:
+        with pytest.raises(ValueError, match="a new thing is given its id"):
+            patch.add("note", id=5, text="x")
+        with pytest.raises(ValueError, match="numbered only by a key of one INTEGER column"):
+            patch.add("label", weight=1.0)
+        with pytest.raises(ValueError, match="is not a table that keeps history"):
+            patch.add("patch")
+    assert dataset.snapshot().patch == 0
+
+
+def test_add_refuses_a_key_of_one_column_that_is_not_an_integer(tmp_path: Path) -> None:
+    dataset = Dataset(tmp_path, schema=SCHEMA + WORD)
+    with dataset.patch(By.user()) as patch:
+        with pytest.raises(ValueError, match="numbered only by a key of one INTEGER column"):
+            patch.add("word", meaning="a unit of language")
+    assert dataset.snapshot().rows("word") == []
+    dataset.close()
 
 
 def test_a_key_of_two_columns_tells_rows_apart(tmp_path: Path, dataset: Dataset) -> None:
@@ -440,6 +506,27 @@ def test_rows_refuses_bad_columns_and_tables_that_keep_no_history(
     put(dataset, id=1, text="first")
     with pytest.raises(ValueError):
         dataset.snapshot().rows(table, **where)
+
+
+def test_a_patch_reads_the_current_rows_with_its_own_changes(dataset: Dataset) -> None:
+    put(dataset, id=1, text="one")
+    with dataset.patch(By.user()) as patch:
+        assert [row["id"] for row in patch.rows("note")] == [1]
+        patch.put("note", id=2, text="two")
+        assert [row["id"] for row in patch.rows("note")] == [1, 2]
+        patch.remove("note", id=1)
+        assert [row["id"] for row in patch.rows("note")] == [2]
+        assert [row["id"] for row in patch.rows("note", text="two")] == [2]
+        assert patch.rows("note", text="one") == []
+        assert [row["id"] for row in dataset.snapshot().rows("note")] == [1]
+
+
+def test_patch_rows_refuses_bad_columns_and_tables_that_keep_no_history(dataset: Dataset) -> None:
+    with dataset.patch(By.user()) as patch:
+        with pytest.raises(ValueError, match="rows cannot be found by nope"):
+            patch.rows("note", nope=1)
+        with pytest.raises(ValueError, match="is not a table that keeps history"):
+            patch.rows("patch")
 
 
 def test_a_snapshot_can_be_asked_for_by_time(dataset: Dataset, clock: Clock) -> None:

@@ -52,6 +52,18 @@ Every table other than `patch` keeps its history in the same way.
 - The earlier states of anything are the rows with its key, in order of `since`.
   - Each names the patch that wrote it.
 
+## Entries
+
+- Each entry a source reports is one row in `entry`.
+  - The row says which source and account the entry came from, and what the source calls it.
+  - It gives the entry type, and names the file that holds the entry's original form.
+- The source, the account and what the source calls an entry together identify it.
+  - Reported again, it stays the one entry.
+  - duplex refuses a report that gives it another original form or entry type.
+- An entry's row is written once, and the database refuses to change or remove it.
+- The patch that wrote the row says when the entry was taken in.
+  - `SELECT entry.*, patch.at FROM entry JOIN patch ON patch.id = entry.since`
+
 ## Files
 
 - Content too large for a row is kept as a file under `files`.
