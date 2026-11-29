@@ -8,11 +8,11 @@ import type {
 	MainView,
 	Organize,
 	Outcome,
+	PendingReply,
 	ReplyOffer,
 	Show,
 	Status,
 	Thread,
-	UnsureReply,
 	ThreadEntry
 } from './types.ts';
 
@@ -334,7 +334,7 @@ const dinnerFirst = [
 const dinnerCount = ['Count me in too. Eight o\'clock works for me.'];
 
 /** A thread as the invented data defines it, before replies and what is not decided. */
-type BaseThread = Omit<Thread, 'reply' | 'unsure'>;
+type BaseThread = Omit<Thread, 'reply' | 'pending'>;
 
 const writtenThreads: Record<string, BaseThread> = {
 	't-dinner': {
@@ -473,11 +473,8 @@ function threadOf(id: string): BaseThread {
 /** The entries added by replies, by thread id. */
 const added = new Map<string, ThreadEntry[]>();
 
-/** A reply whose outcome is not known, by thread id, with how many tries it has had. */
-interface Unsure extends UnsureReply {
-	tries: number;
-}
-const unsure = new Map<string, Unsure>();
+/** The reply the reader sent that is not settled, by thread id. */
+const pending = new Map<string, PendingReply>();
 
 /** How many replies have been sent. The clock of the invented data moves on a minute for each. */
 let sentCount = 0;
@@ -528,7 +525,7 @@ export function reset(): void {
 	states.clear();
 	applied.clear();
 	added.clear();
-	unsure.clear();
+	pending.clear();
 	sentCount = 0;
 	for (const t of baseThreads.values()) {
 		for (const e of t.entries) {
@@ -557,15 +554,13 @@ export async function thread(id: string): Promise<Thread | null> {
 	const found = baseThreads.get(id);
 	if (!found) return null;
 	const list = entriesOf(id);
-	const open = unsure.get(id);
+	const open = pending.get(id);
 	return {
 		...found,
 		now: clock(),
 		entries: list.map((e) => ({ ...e, ...stateOf(e.id) })),
 		reply: offerFor(list),
-		unsure: open
-			? { entry: open.entry, to: open.to, words: open.words, names: open.names, why: open.why }
-			: null
+		pending: open ? { ...open } : null
 	};
 }
 
@@ -586,16 +581,23 @@ const refused = 'Example Mail refused the message.';
 /** How a try at sending ended. */
 type Attempt = { kind: 'sent' } | { kind: 'failed' | 'unknown'; why: string };
 
+// Long enough for a reader, or a test on a slow machine, to leave the thread and come back.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 1500));
+
 /*
- * These five sentences exist so that the rarer outcomes of sending can be seen in the
+ * These six sentences exist so that the rarer outcomes of sending can be seen in the
  * interface and tested: a refusal, not knowing once, not knowing twice, not knowing and then
- * a refusal, and a slow send. Real words never meet them by accident. `tries` is how many
- * times the reply has already been tried.
+ * a refusal, a slow send and a slow refusal. Real words never meet them by accident. `tries`
+ * is how many times the reply has already been tried.
  */
 async function attempt(words: string, tries: number): Promise<Attempt> {
 	switch (words.trim()) {
 		// Not sent, every time.
 		case 'Fail to send this.':
+			return { kind: 'failed', why: refused };
+		// Not sent, every time, after a pause.
+		case 'Fail to send this slowly.':
+			await pause();
 			return { kind: 'failed', why: refused };
 		// Not known on the first try, sent on the next.
 		case 'Lose track of this.':
@@ -608,7 +610,7 @@ async function attempt(words: string, tries: number): Promise<Attempt> {
 			return tries === 0 ? { kind: 'unknown', why: notKnown } : { kind: 'failed', why: refused };
 		// Sent, after a pause.
 		case 'Send this slowly.':
-			await new Promise((resolve) => setTimeout(resolve, 700));
+			await pause();
 			return { kind: 'sent' };
 		default:
 			return { kind: 'sent' };
@@ -666,53 +668,72 @@ function addReply(
 	applied.add(actionId);
 }
 
+const being = 'A reply in this thread is being sent.';
+const waitingToBeDecided = 'A reply in this thread is waiting to be decided.';
+const nothingWaits = 'No reply in this thread is waiting to be decided.';
+
 async function reply(action: Extract<Action, { kind: 'reply' }>): Promise<Outcome> {
 	const threadId = threadHolding(action.entry);
 	if (threadId === undefined) return { kind: 'failed', why: 'There is no such entry.' };
-	if (unsure.has(threadId)) {
-		return { kind: 'failed', why: 'A reply in this thread is waiting to be decided.' };
-	}
+	const earlier = pending.get(threadId);
+	if (earlier?.state === 'sending') return { kind: 'failed', why: being };
+	if (earlier?.state === 'unsure') return { kind: 'failed', why: waitingToBeDecided };
 	if (action.words.trim() === '') return { kind: 'failed', why: 'There is nothing to send.' };
+	// On its way from this moment, so that anything that looks meanwhile sees it.
+	const sending: PendingReply = {
+		state: 'sending',
+		entry: action.entry,
+		to: action.to,
+		words: action.words,
+		names: namesFor(threadId, action.entry, action.to),
+		why: null,
+		again: null,
+		tries: 1
+	};
+	pending.set(threadId, sending);
 	const result = await attempt(action.words, 0);
-	if (result.kind === 'failed') return result;
-	if (result.kind === 'unknown') {
-		unsure.set(threadId, {
-			entry: action.entry,
-			to: action.to,
-			words: action.words,
-			names: namesFor(threadId, action.entry, action.to),
-			why: result.why,
-			tries: 1
-		});
-		return result;
+	if (result.kind === 'sent') {
+		pending.delete(threadId);
+		addReply(threadId, action.id, action.entry, action.to, action.words);
+		return { kind: 'done' };
 	}
-	addReply(threadId, action.id, action.entry, action.to, action.words);
-	return { kind: 'done' };
+	pending.set(threadId, {
+		...sending,
+		state: result.kind === 'failed' ? 'not-sent' : 'unsure',
+		why: result.why
+	});
+	return result;
 }
 
 async function decide(
 	action: Extract<Action, { kind: 'send-again' | 'leave' }>
 ): Promise<Outcome> {
 	if (!baseThreads.has(action.thread)) return { kind: 'failed', why: 'There is no such thread.' };
-	const open = unsure.get(action.thread);
-	if (!open) {
-		return { kind: 'failed', why: 'No reply in this thread is waiting to be decided.' };
-	}
+	const open = pending.get(action.thread);
 	if (action.kind === 'leave') {
-		unsure.delete(action.thread);
+		if (!open) return { kind: 'failed', why: nothingWaits };
+		if (open.state === 'sending') return { kind: 'failed', why: being };
+		pending.delete(action.thread);
 		applied.add(action.id);
 		return { kind: 'done' };
 	}
+	if (open?.state !== 'unsure') return { kind: 'failed', why: nothingWaits };
+	const earlierWhy = open.why;
+	pending.set(action.thread, { ...open, state: 'sending', why: null, again: null, tries: open.tries + 1 });
 	const result = await attempt(open.words, open.tries);
-	open.tries++;
-	if (result.kind === 'failed') return result;
-	if (result.kind === 'unknown') {
-		open.why = result.why;
-		return result;
+	if (result.kind === 'sent') {
+		pending.delete(action.thread);
+		addReply(action.thread, action.id, open.entry, open.to, open.words);
+		return { kind: 'done' };
 	}
-	unsure.delete(action.thread);
-	addReply(action.thread, action.id, open.entry, open.to, open.words);
-	return { kind: 'done' };
+	pending.set(action.thread, {
+		...open,
+		state: 'unsure',
+		why: result.kind === 'failed' ? earlierWhy : result.why,
+		again: { kind: result.kind, why: result.why },
+		tries: open.tries + 1
+	});
+	return result;
 }
 
 export async function act(action: Action): Promise<Outcome> {
@@ -735,9 +756,12 @@ export async function status(): Promise<Status> {
 		// Times written this way sort as text.
 		newestArrived: arrivals.sort().at(-1) ?? NOW,
 		unreachableModels: [{ name: 'small-local', waiting: 3 }],
-		undecided: [...unsure.keys()].map((threadId) => ({
-			threadId,
-			title: threadOf(threadId).title
-		}))
+		undecided: [...pending]
+			.filter(([, reply]) => reply.state !== 'sending')
+			.map(([threadId, reply]) => ({
+				threadId,
+				title: threadOf(threadId).title,
+				state: reply.state as 'not-sent' | 'unsure'
+			}))
 	};
 }

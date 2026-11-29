@@ -66,7 +66,7 @@ test('asks for words before sending', async ({ page }) => {
 test('says when a reply was not sent, and keeps the words', async ({ page }) => {
 	await open(page, dinner);
 	await reply(page, 'Fail to send this.');
-	await expect(page.getByRole('alert')).toHaveText(
+	await expect(page.getByRole('alert')).toContainText(
 		'Your reply was not sent. Example Mail refused the message.'
 	);
 	await expect(message(page)).toHaveValue('Fail to send this.');
@@ -162,7 +162,11 @@ test('keeps a reply that waits to be decided when the reader leaves', async ({ p
 	await reply(page, 'Lose track of this.');
 	await expect(decide(page)).toBeVisible();
 	await page.getByRole('link', { name: 'Back to entries' }).click();
-	await expect(page.getByText('A reply may or may not have been sent.')).toBeVisible();
+	await expect(
+		page.getByText(
+			'A reply may or may not have been sent. It is in Dinner on the Saturday?, waiting for you to decide.'
+		)
+	).toBeVisible();
 	await page.getByRole('link', { name: 'Dinner on the Saturday?', exact: true }).click();
 	await expect(decide(page)).toBeVisible();
 	await expect(message(page)).toHaveValue('Lose track of this.');
@@ -267,4 +271,99 @@ test('breaks a long address', async ({ page }) => {
 		() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
 	);
 	expect(fits).toBe(true);
+});
+
+test('keeps a reply that is on its way when the reader leaves and comes back', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Send this slowly.');
+	await page.getByRole('link', { name: 'Back to entries' }).click();
+	await page.getByRole('link', { name: dinner, exact: true }).click();
+	const sending = button(page, 'Sending…');
+	await expect(sending).toHaveAttribute('aria-disabled', 'true');
+	await expect(message(page)).toHaveValue('Send this slowly.');
+	await expect(message(page)).toHaveAttribute('readonly', '');
+	// A click turned away while the reply is on its way.
+	await sending.evaluate((element) => {
+		element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+	});
+
+	// Nothing is pressed: the page looks again by itself until the reply settles.
+	await expect(entries(page)).toHaveCount(5);
+	await expect(page.getByRole('status')).toHaveText('Sent.');
+	await expect(message(page)).toHaveValue('');
+	// A fixed wait, to show that nothing sends it a second time.
+	await page.waitForTimeout(800);
+	await expect(entries(page)).toHaveCount(5);
+});
+
+test('keeps a reply that was not sent when the reader leaves', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Fail to send this slowly.');
+	await page.getByRole('link', { name: 'Back to entries' }).click();
+	await expect(
+		page.getByText(
+			'A reply was not sent. It is in Dinner on the Saturday?, waiting for you to decide.'
+		)
+	).toBeVisible();
+	await page.getByRole('link', { name: 'Dinner on the Saturday?', exact: true }).click();
+	await expect(page.getByRole('alert')).toContainText('Your reply was not sent.');
+	await expect(message(page)).toHaveValue('Fail to send this slowly.');
+	await expect(message(page)).not.toHaveAttribute('readonly', '');
+
+	await reply(page, 'Better words.');
+	await expect(entries(page)).toHaveCount(5);
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await page.getByRole('link', { name: 'Back to entries' }).click();
+	await expect(rows(page).first()).toBeVisible();
+	await expect(page.getByText('A reply was not sent.')).toHaveCount(0);
+});
+
+test('leaves a reply that was not sent', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Fail to send this.');
+	await expect(page.getByRole('alert')).toContainText('Your reply was not sent.');
+	await button(page, 'Leave it').click();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(message(page)).toHaveValue('');
+	await expect(page.getByRole('status')).toHaveText('Left as it is.');
+	await expect(entries(page)).toHaveCount(4);
+});
+
+test('keeps what happened when sending again, when the reader leaves', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Lose track of this, then fail.');
+	await button(page, 'Send again').click();
+	await expect(page.getByText('Sending it again did not work.')).toBeVisible();
+	await page.getByRole('link', { name: 'Back to entries' }).click();
+	await page.getByRole('link', { name: dinner, exact: true }).click();
+	await expect(page.getByText('Sending it again did not work.')).toBeVisible();
+});
+
+test('announces each try that does not settle it', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Lose track of this, then fail.');
+	for (let press = 0; press < 2; press++) {
+		await button(page, 'Send again').click();
+		const announced = decide(page).getByRole('alert');
+		await expect(announced).toHaveCount(1);
+		await expect(announced).toHaveText(
+			'Sending it again did not work. Example Mail refused the message.'
+		);
+	}
+});
+
+test('ignores the second click of a double click on Send again', async ({ page }) => {
+	await open(page, dinner);
+	await reply(page, 'Lose track of this twice.');
+	await expect(decide(page)).toBeVisible();
+	await button(page, 'Send again').evaluate((element) => {
+		element.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+	});
+	// A fixed wait, to show that nothing follows the second click.
+	await page.waitForTimeout(500);
+	await expect(decide(page).getByRole('alert')).toHaveCount(0);
+	await expect(entries(page)).toHaveCount(4);
+
+	await button(page, 'Send again').click();
+	await expect(page.getByText('It is still not known whether it was sent.')).toBeVisible();
 });

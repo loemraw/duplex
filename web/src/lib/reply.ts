@@ -37,6 +37,24 @@ export function sendText(which: 'send' | 'again', sending: 'send' | 'again' | nu
 	return sending === 'again' ? 'Sending again…' : 'Send again';
 }
 
+/** What the main view says about a reply that waits on the reader. */
+export function waiting(state: 'not-sent' | 'unsure'): {
+	lead: string;
+	before: string;
+	after: string;
+} {
+	return {
+		lead: state === 'unsure' ? 'A reply may or may not have been sent.' : 'A reply was not sent.',
+		before: 'It is in ',
+		after: ', waiting for you to decide.'
+	};
+}
+
+/** What the send button says while a reply is on its way. */
+export function sendingText(tries: number): string {
+	return tries > 1 ? 'Sending again…' : 'Sending…';
+}
+
 /** What is said once a reply is sent. */
 export function sent(): string {
 	return 'Sent.';

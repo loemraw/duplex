@@ -114,20 +114,28 @@ export interface Thread {
 	entries: ThreadEntry[];
 	/** What replying in the thread would be. Null when the thread cannot be replied to. */
 	reply: ReplyOffer | null;
-	/** A reply whose outcome is not known, until the reader decides. Null when there is none. */
-	unsure: UnsureReply | null;
+	/** The reply the reader sent that is not settled. Null when there is none. */
+	pending: PendingReply | null;
 }
 
-/** A reply whose outcome is not known, until the reader decides what to do with it. */
-export interface UnsureReply {
+/** A reply the reader sent that is not settled: on its way, not sent, or not known. */
+export interface PendingReply {
+	state: 'sending' | 'not-sent' | 'unsure';
 	/** The entry it answers. */
 	entry: string;
 	to: 'one' | 'everyone';
 	words: string;
-	/** Who it was going to, as the interface names them. */
+	/** Who it is going to, as the interface names them. */
 	names: string[];
-	/** Why its outcome is not known. */
-	why: string;
+	/** Why it was not sent, or why its outcome is not known. Null while it is on its way. */
+	why: string | null;
+	/**
+	 * What happened when the reader last sent an unsure reply again, when that did not settle
+	 * it: it was not sent, or its outcome is again not known. Null otherwise.
+	 */
+	again: { kind: 'failed' | 'unknown'; why: string } | null;
+	/** How many times it has been tried. */
+	tries: number;
 }
 
 /** What replying in a thread would be. */
@@ -196,6 +204,6 @@ export interface Status {
 	newestArrived: string;
 	/** Each model that cannot be reached, with how many entries wait on it. */
 	unreachableModels: { name: string; waiting: number }[];
-	/** The threads that hold a reply whose outcome is not known. */
-	undecided: { threadId: string; title: string }[];
+	/** The threads whose reply waits on the reader: not sent, or not known. */
+	undecided: { threadId: string; title: string; state: 'not-sent' | 'unsure' }[];
 }

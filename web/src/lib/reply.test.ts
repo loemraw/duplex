@@ -11,6 +11,8 @@ import {
 	replyChoices,
 	replyGoesTo,
 	sendText,
+	sendingText,
+	waiting,
 	wordsProblem
 } from './reply.ts';
 
@@ -80,6 +82,25 @@ describe('sendText', () => {
 		expect(sendText('send', 'send')).toBe('Sending…');
 		expect(sendText('again', 'send')).toBe('Send again');
 		expect(sendText('again', 'again')).toBe('Sending again…');
+	});
+});
+
+describe('waiting', () => {
+	it('words what the main view says for each state', () => {
+		expect(waiting('unsure')).toEqual({
+			lead: 'A reply may or may not have been sent.',
+			before: 'It is in ',
+			after: ', waiting for you to decide.'
+		});
+		expect(waiting('not-sent').lead).toBe('A reply was not sent.');
+	});
+});
+
+describe('sendingText', () => {
+	it('says again once it has been tried before', () => {
+		expect(sendingText(1)).toBe('Sending…');
+		expect(sendingText(2)).toBe('Sending again…');
+		expect(sendingText(5)).toBe('Sending again…');
 	});
 });
 

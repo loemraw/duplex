@@ -2,7 +2,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import { act } from '#lib/data/index.ts';
-	import type { Organize, Thread } from '#lib/data/index.ts';
+	import type { Organize, Outcome, Thread } from '#lib/data/index.ts';
 	import Facts from '#lib/Facts.svelte';
 	import { newId } from '#lib/ids.ts';
 	import {
@@ -12,6 +12,7 @@
 		replyChoices,
 		replyGoesTo,
 		sendText,
+		sendingText,
 		sent,
 		sentThrough,
 		stillUnknown,
@@ -43,91 +44,99 @@
 	/** What is said once an action is done. */
 	let said = $state('');
 
-	/** Which send button was pressed and has not finished, if any. */
-	let sending = $state<'send' | 'again' | null>(null);
-	/** Whether anything is working: an organizing button or a send. */
-	const working = $derived(pressed !== null || sending !== null);
+	/** The reply that is not settled, as the data says. Everything about it comes from there. */
+	const pending = $derived(thread.pending);
+	/** Which send button was pressed and the data has not yet taken over, if any. */
+	let local = $state<'send' | 'again' | null>(null);
+	/** Whether anything is working: an organizing button, a press just made, or a reply on its way. */
+	const working = $derived(pressed !== null || local !== null || pending?.state === 'sending');
 
+	/** The words being typed, and who they go to, while no reply is settled. */
 	let words = $state('');
 	let to = $state<'one' | 'everyone'>('everyone');
 	/** What is wrong with the words, once a press of Send found it. */
 	let problem = $state<string | null>(null);
-	/** Why the reply was not sent, if it was not. */
-	let notSent = $state<string | null>(null);
-	/** What sending again came to, while the reply is still waiting to be decided. */
-	let again = $state<{ text: string; n: number } | null>(null);
-	let againCount = 0;
+	/** Why a press was turned away by the data, when it left no reply behind. */
+	let rejected = $state<string | null>(null);
 	let message = $state<HTMLTextAreaElement>();
 
 	/** Whether the words and the choice can no longer be changed. */
-	const locked = $derived(working || thread.unsure !== null);
-	/** The words and the choice as shown: those of the reply that waits, or those being written. */
-	const shownWords = $derived(thread.unsure?.words ?? words);
-	const shownTo = $derived(thread.unsure?.to ?? to);
+	const locked = $derived(working || pending?.state === 'unsure');
+	/** The words and the choice as shown: those of a reply on its way or waiting, or those typed. */
+	const shownWords = $derived(pending && pending.state !== 'not-sent' ? pending.words : words);
+	const shownTo = $derived(pending && pending.state !== 'not-sent' ? pending.to : to);
 
 	function sendAnother() {
 		words = '';
 		to = 'everyone';
 	}
 
-	async function send(event: MouseEvent) {
+	// A reply on its way is looked at again until it settles, so a reader who left and came
+	// back sees what became of it. A reply that was sent clears the form; one that was not
+	// sent hands its words back to be changed.
+	let seen: 'sending' | 'not-sent' | 'unsure' | null = null;
+	$effect(() => {
+		const state = thread.pending?.state ?? null;
+		if (seen === 'sending' && state === null) {
+			sendAnother();
+			said = sent();
+		}
+		if (state === 'not-sent' && seen !== 'not-sent' && thread.pending) {
+			words = thread.pending.words;
+			to = thread.pending.to;
+		}
+		seen = state;
+		if (state !== 'sending') return;
+		const timer = setTimeout(() => void refreshAll(), 500);
+		return () => clearTimeout(timer);
+	});
+
+	/** Starts an action that sends, shows what the data says at once, and settles with it. */
+	async function sending(which: 'send' | 'again', start: () => Promise<Outcome>) {
+		local = which;
+		rejected = null;
+		said = '';
+		try {
+			const outcome = start();
+			await refreshAll();
+			const result = await outcome;
+			await refreshAll();
+			if (result.kind === 'done') {
+				sendAnother();
+				said = sent();
+			} else if (result.kind === 'failed' && thread.pending?.state !== 'not-sent') {
+				rejected = result.why;
+			}
+		} finally {
+			local = null;
+		}
+	}
+
+	function send(event: MouseEvent) {
 		const offer = thread.reply;
 		if (!offer || !accepts(working, event.detail)) return;
-		notSent = null;
 		problem = wordsProblem(words);
 		if (problem !== null) {
 			message?.focus();
 			return;
 		}
-		sending = 'send';
-		said = '';
-		try {
-			const outcome = await act({ id: newId(), kind: 'reply', entry: offer.entry, to, words });
-			if (outcome.kind === 'failed') {
-				notSent = outcome.why;
-			} else {
-				await refreshAll();
-				if (outcome.kind === 'done') {
-					sendAnother();
-					said = sent();
-				}
-			}
-		} finally {
-			sending = null;
-		}
+		void sending('send', () =>
+			act({ id: newId(), kind: 'reply', entry: offer.entry, to, words })
+		);
 	}
 
-	async function sendAgain(event: MouseEvent) {
+	function sendAgain(event: MouseEvent) {
 		if (!accepts(working, event.detail)) return;
-		notSent = null;
-		again = null;
-		sending = 'again';
-		said = '';
-		try {
-			const outcome = await act({ id: newId(), kind: 'send-again', thread: thread.id });
-			if (outcome.kind === 'done') {
-				await refreshAll();
-				sendAnother();
-				said = sent();
-			} else if (outcome.kind === 'failed') {
-				again = { text: againFailed(outcome.why), n: ++againCount };
-			} else {
-				await refreshAll();
-				again = { text: stillUnknown(), n: ++againCount };
-			}
-		} finally {
-			sending = null;
-		}
+		void sending('again', () => act({ id: newId(), kind: 'send-again', thread: thread.id }));
 	}
 
 	async function leaveIt(event: MouseEvent) {
 		if (!accepts(working, event.detail)) return;
-		notSent = null;
-		again = null;
+		rejected = null;
 		said = '';
 		const outcome = await act({ id: newId(), kind: 'leave', thread: thread.id });
 		if (outcome.kind === 'failed') {
-			notSent = outcome.why;
+			rejected = outcome.why;
 			return;
 		}
 		await refreshAll();
@@ -266,27 +275,35 @@
 				{/if}
 				<textarea id="message" name="message" value={shownWords} bind:this={message} readonly={locked} aria-invalid={problem !== null ? 'true' : undefined} aria-describedby={problem !== null ? 'message-problem' : undefined} oninput={(event) => { words = event.currentTarget.value; problem = null; }}></textarea>
 			</div>
-			{#if notSent !== null}
+			{#if rejected !== null}
 				<div class="notice problem" role="alert">
-					<p><strong>Your reply was not sent.</strong> {notSent}</p>
+					<p><strong>Your reply was not sent.</strong> {rejected}</p>
 				</div>
 			{/if}
-			{#if thread.unsure}
+			{#if pending?.state === 'not-sent'}
+				<div class="notice problem" role="alert">
+					<p><strong>Your reply was not sent.</strong> {pending.why}</p>
+					<div class="actions">
+						<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
+					</div>
+				</div>
+			{/if}
+			{#if pending?.state === 'unsure'}
 				<div class="notice decide" role="alert">
-					<p><strong>Your reply may or may not have been sent.</strong> {maybeSent(thread.unsure.why, thread.unsure.names)}</p>
-					{#if again}
-						{#key again.n}
-							<p role="alert">{again.text}</p>
+					<p><strong>Your reply may or may not have been sent.</strong> {maybeSent(pending.why ?? '', pending.names)}</p>
+					{#if pending.again}
+						{#key pending.tries}
+							<p role="alert">{pending.again.kind === 'failed' ? againFailed(pending.again.why) : stillUnknown()}</p>
 						{/key}
 					{/if}
 					<div class="actions">
-						<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={sendAgain}>{sendText('again', sending)}</button>
+						<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={sendAgain}>{sendText('again', local)}</button>
 						<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
 					</div>
 				</div>
 			{:else}
 				<div class="actions">
-					<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={send}>{sendText('send', sending)}</button>
+					<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={send}>{pending?.state === 'sending' ? sendingText(pending.tries) : sendText('send', local)}</button>
 				</div>
 			{/if}
 			<p class="note">{sentThrough(offer)}</p>

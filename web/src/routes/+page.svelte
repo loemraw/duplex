@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { choices } from '#lib/choices.ts';
 	import EntryRows from '#lib/EntryRows.svelte';
+	import { waiting } from '#lib/reply.ts';
 	import { groupByDay } from '#lib/rows.ts';
 	import { waitingEntries } from '#lib/words.ts';
 	import type { PageProps } from './$types';
@@ -25,8 +26,9 @@
 	{/each}
 
 	{#each data.status.undecided as undecided (undecided.threadId)}
+		{@const said = waiting(undecided.state)}
 		<div class="notice decide">
-			<p><strong>A reply may or may not have been sent.</strong> It is in <a href="/threads/{undecided.threadId}">{undecided.title}</a>, waiting for you to decide.</p>
+			<p><strong>{said.lead}</strong> {said.before}<a href="/threads/{undecided.threadId}">{undecided.title}</a>{said.after}</p>
 		</div>
 	{/each}
 
