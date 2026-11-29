@@ -65,7 +65,7 @@ type, a new card type or a new model is added by plugging it in.
 | Understanding | Everything duplex concludes from entries, as opposed to what a source states: flags, cards and their attributes, and which handles are one contact. Models produce it, it can be wrong, and the user's corrections override it. |
 | Role | One job a model does. A role either classifies or extracts. A classification role answers one question that has a fixed set of answers, with a probability for each, such as whether an entry is a promotion. An extraction role fills values from what entries say, such as one card type's attributes. |
 | Model | A model as set up for use in duplex: the model itself, where it runs and its parameters. One model is assigned to each role. |
-| Instruction addition | Extra instructions for one model on one attribute, one flag, or one card type's rule for what belongs on a card, to help that model where it needs it. It never changes what the attribute, flag or rule means. |
+| Instruction addition | Extra instructions for one model on one version of a card type, or on one flag, to help that model where it needs it. It never changes what the card type or the flag states. |
 | Snapshot | The dataset as it stood at one point in time, including which model was assigned to each role, the instruction additions, and the entry types, card types and flags as defined then. |
 | Score | A measure of how well answers agree with the user's corrections, attached to the snapshot it was taken against. |
 | Action | Something the user asks duplex to do: send, react, mark read, archive. |
@@ -317,12 +317,12 @@ type, a new card type or a new model is added by plugging it in.
     for every model.
   - A flag states what it means, once, for every model.
   - Swapping a model changes no card type, and adding a card type changes no model.
-- A model can be given extra instructions for one attribute, one flag, or one card type's
-  rule for what belongs on a card.
+- A model can be given extra instructions for one version of a card type, or for one flag.
   - This is an instruction addition, and it helps a model where it needs it.
-  - An addition for an attribute holds in every version that has the attribute.
-  - An addition for a rule lasts until the rule changes.
-  - It never changes what the attribute, flag or rule means.
+  - It can help with deciding what belongs on a card as well as with filling attributes.
+  - A new version of a card type starts with the additions of the version before it.
+  - Changing an addition on one version leaves the other versions as they were.
+  - It never changes what the card type or the flag states.
 - Any model that fulfils a role's contract can be assigned to it by changing a setting.
   - The model can be local or cloud.
   - Each role has its own.
