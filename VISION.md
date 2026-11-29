@@ -75,6 +75,9 @@ data, a new type of card or a new model is added by plugging it in.
   that reaches duplex like any other entry.
 - **Connectors report, they do not judge.** A connector says what an entry is and who it is
   from. It never decides what matters.
+- **Entries are facts.** An entry's attributes are what its source states outright: who
+  sent it, to whom, when, a transaction's amount. They are read by code, the same way every
+  time. No model writes to an entry.
 - **Provenance.** Every entry records the source and account it came from and when.
 - **Sources are independent.** A source that is offline, broken or absent affects only
   itself.
@@ -115,11 +118,14 @@ data, a new type of card or a new model is added by plugging it in.
   Changing a display name changes it everywhere in the interface and nothing in the data,
   and is not a new version.
 - **Old versions stay as they are.** An entry or card made under an older version remains
-  valid. It does not show the attributes that came later, and it says that it can be
-  upgraded.
-- **Upgrading is the user's choice.** The user upgrades one entry or card, or many at once.
-  Upgrading a card runs understanding on it again under the new version. Upgrading an entry
-  reads its original form again; what the original form does not hold stays missing.
+  valid and does not show the attributes that came later. A card says that it can be
+  upgraded. A kind says how many of its entries are on an older version.
+- **Upgrading is the user's choice.** Nothing moves to a new version on its own. A card is
+  upgraded alone or with many others, by running understanding on it again under the new
+  version. Entries are upgraded a kind at a time, by code reading their original form
+  again; what the original form does not hold stays missing.
+- **An entry upgrade is checked.** It fills the new attributes and leaves the existing ones
+  as they were. Any existing value it would alter is shown to the user before it is applied.
 - **Missing is told apart from empty.** An attribute that was never looked for is distinct
   from one that was looked for and not found. Counts and totals say how many entries or
   cards they leave out for lacking an attribute.
@@ -133,8 +139,9 @@ data, a new type of card or a new model is added by plugging it in.
 
 ### Understanding
 
-- **Parsed.** Entries are read into attributes where they carry them: a receipt's total, a
-  booking's dates, a tracking number.
+- **Read from content.** What an entry's content says (a receipt's total, a booking's
+  dates, a tracking number) is read by a model and lands on a card or a mark, traced back
+  to the entry. It never lands on the entry itself.
 - **Gathered into cards.** Entries about the same thing are gathered into one card. A card
   draws on any source and any kind: a trip holds the airline's and the hotel's emails, the
   chat that planned it, the charges on the card and the calendar events.
@@ -149,8 +156,9 @@ data, a new type of card or a new model is added by plugging it in.
   correction is never overwritten by a model, a re-run or an upgrade.
 - **Unsure means empty.** A model that is not sure leaves an attribute empty or an entry off
   a card. It does not guess.
-- **Changes apply forward.** A new model, new instructions or a new version of a card type
-  applies to what is taken in from then on. Nothing already understood changes on its own.
+- **Changes apply forward.** A new model, new instructions or a new version of a kind or a
+  card type applies to what is taken in from then on. Nothing already there changes on its
+  own.
 - **Re-running is the user's choice.** The user can have understanding run again over a
   chosen part of history: one card, one card type, one source, a span of time. The result
   is a patch shown against what is there now, and the user applies all of it, part of it or
