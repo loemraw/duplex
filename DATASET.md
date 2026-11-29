@@ -64,6 +64,16 @@ Every table other than `patch` keeps its history in the same way.
 - The patch that wrote the row says when the entry was taken in.
   - `SELECT entry.*, patch.at FROM entry JOIN patch ON patch.id = entry.since`
 
+## Mail
+
+- The original form of a mail entry is the whole message, headers and body.
+- The fields read from it are one row in `mail`.
+  - The row says which version of the mail entry type they were read under.
+  - A field is empty when the message does not state it, or states it in a way duplex cannot
+    read.
+- `sent` is the time the message itself states.
+  - When the entry was taken in is its patch's time.
+
 ## Files
 
 - Content too large for a row is kept as a file under `files`.

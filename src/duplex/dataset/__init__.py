@@ -127,7 +127,7 @@ class Dataset:
         if isinstance(at, datetime):
             patch = self._connection.execute(
                 "SELECT coalesce(max(id), 0) FROM patch WHERE at <= ? AND id IS NOT ?",
-                (_timestamp(at), unmade),
+                (timestamp(at), unmade),
             ).fetchone()[0]
             return Snapshot(self, patch)
         if not 0 <= at <= newest:
@@ -284,7 +284,7 @@ class Patch:
         if self.id is not None:
             return self.id
         connection = self._dataset._connection
-        at = _timestamp(self._dataset._now())
+        at = timestamp(self._dataset._now())
         newest = connection.execute("SELECT at FROM patch ORDER BY id DESC LIMIT 1").fetchone()
         if newest is not None and newest["at"] > at:
             at = newest["at"]
@@ -442,7 +442,7 @@ def _matching(columns: Iterable[str]) -> str:
     return " AND ".join(f"{_quote(column)} IS ?" for column in columns)
 
 
-def _timestamp(moment: datetime) -> str:
-    """Writes a moment in UTC as 2026-11-28T19:21:03.123Z."""
+def timestamp(moment: datetime) -> str:
+    """Writes a moment the way the dataset keeps one: in UTC, as 2026-11-28T19:21:03.123Z."""
     utc = moment.astimezone(UTC).replace(tzinfo=None)
     return utc.isoformat(timespec="milliseconds") + "Z"
