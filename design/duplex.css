@@ -291,9 +291,10 @@ button.outward:is(:active, [data-show~="pressed"]) {
   background: var(--page);
 }
 
-/* Switched off, and waiting, look the same. The words on the button say which. */
-button:disabled,
-button.outward:disabled {
+/* Switched off, and working, look the same. The words on the button say which. A working
+   button keeps the keyboard, so it is marked aria-disabled and is not switched off. */
+button:is(:disabled, [aria-disabled="true"]),
+button.outward:is(:disabled, [aria-disabled="true"]) {
   border-color: var(--line);
   color: var(--muted);
   background: var(--surface);

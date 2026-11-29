@@ -135,6 +135,13 @@ describe('act', () => {
 		expect((await rowOf('e9'))?.unread).toBe(true);
 	});
 
+	it('makes a row unread when an older entry is marked unread', async () => {
+		await act(action('mark-read', ['e1']));
+		expect((await rowOf('e1'))?.unread).toBe(false);
+		await act(action('mark-unread', ['e1-1']));
+		expect((await rowOf('e1'))?.unread).toBe(true);
+	});
+
 	it('applies an action once however often it is delivered', async () => {
 		await act(action('star', ['e1'], 'first'));
 		await act(action('unstar', ['e1'], 'second'));
