@@ -249,15 +249,15 @@ def test_a_block_whose_transaction_sqlite_rolled_back_fails_at_its_end(tmp_path:
     assert read(tmp_path, "SELECT * FROM note") == []
 
 
-def interrupt_once(dataset: Dataset, statement: str) -> None:
-    """Has SQLite interrupt a statement the first time the dataset runs it."""
+def interrupt_once(dataset: Dataset, *statements: str) -> None:
+    """Has SQLite interrupt each statement the first time the dataset runs it."""
     started: list[str] = []
-    interrupted: list[str] = []
+    waiting = list(statements)
 
     def progress() -> int:
-        if interrupted or started[-1:] != [statement]:
+        if not started or started[-1] not in waiting:
             return 0
-        interrupted.append(statement)
+        waiting.remove(started[-1])
         return 1
 
     dataset._connection.set_trace_callback(started.append)
@@ -275,6 +275,19 @@ def test_a_patch_is_lost_when_a_failed_put_cannot_be_undone(
                 patch.put("note", id=1, text=b"\x00")
             assert patch.id is None
             patch.put("note", id=2, text="second")
+    assert read(tmp_path, "SELECT id, text, since, until FROM note") == [(1, "first", 1, None)]
+    assert read(tmp_path, "SELECT id FROM patch") == [(1,)]
+
+
+def test_a_failed_put_raises_its_own_error_when_the_patch_cannot_be_rolled_back_yet(
+    tmp_path: Path, dataset: Dataset
+) -> None:
+    put(dataset, id=1, text="first")
+    interrupt_once(dataset, "ROLLBACK TO change", "ROLLBACK")
+    with pytest.raises(RuntimeError, match="the patch is lost"):
+        with dataset.patch(By.user()) as patch:
+            with pytest.raises(sqlite3.IntegrityError):
+                patch.put("note", id=1, text=b"\x00")
     assert read(tmp_path, "SELECT id, text, since, until FROM note") == [(1, "first", 1, None)]
     assert read(tmp_path, "SELECT id FROM patch") == [(1,)]
 

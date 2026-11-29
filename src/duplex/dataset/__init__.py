@@ -5,7 +5,7 @@ DATASET.md says how its tables keep history and how to read them.
 
 import sqlite3
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.resources import files
@@ -229,8 +229,9 @@ class Patch:
             except sqlite3.Error:
                 self._lost = True
                 self.id = None
-                if connection.in_transaction:
-                    connection.execute("ROLLBACK")
+                with suppress(sqlite3.Error):  # the block rolls back again as it ends
+                    if connection.in_transaction:
+                        connection.execute("ROLLBACK")
             raise
 
     def _replace(self, table: _Table, key: dict[str, Value], current: sqlite3.Row | None) -> None:
