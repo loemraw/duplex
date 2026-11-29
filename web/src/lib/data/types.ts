@@ -114,6 +114,20 @@ export interface Thread {
 	entries: ThreadEntry[];
 	/** What replying in the thread would be. Null when the thread cannot be replied to. */
 	reply: ReplyOffer | null;
+	/** A reply whose outcome is not known, until the reader decides. Null when there is none. */
+	unsure: UnsureReply | null;
+}
+
+/** A reply whose outcome is not known, until the reader decides what to do with it. */
+export interface UnsureReply {
+	/** The entry it answers. */
+	entry: string;
+	to: 'one' | 'everyone';
+	words: string;
+	/** Who it was going to, as the interface names them. */
+	names: string[];
+	/** Why its outcome is not known. */
+	why: string;
 }
 
 /** What replying in a thread would be. */
@@ -163,7 +177,9 @@ export type Action =
 			/** Whether it goes to the sender alone or to everyone. */
 			to: 'one' | 'everyone';
 			words: string;
-	  };
+	  }
+	| { id: string; kind: 'send-again'; thread: string }
+	| { id: string; kind: 'leave'; thread: string };
 
 /** How an action ended. */
 export type Outcome =
@@ -180,4 +196,6 @@ export interface Status {
 	newestArrived: string;
 	/** Each model that cannot be reached, with how many entries wait on it. */
 	unreachableModels: { name: string; waiting: number }[];
+	/** The threads that hold a reply whose outcome is not known. */
+	undecided: { threadId: string; title: string }[];
 }

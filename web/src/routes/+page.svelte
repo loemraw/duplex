@@ -24,6 +24,12 @@
 		</div>
 	{/each}
 
+	{#each data.status.undecided as undecided (undecided.threadId)}
+		<div class="notice decide">
+			<p><strong>A reply may or may not have been sent.</strong> It is in <a href="/threads/{undecided.threadId}">{undecided.title}</a>, waiting for you to decide.</p>
+		</div>
+	{/each}
+
 	<nav aria-label="Show">
 		{#each choices(data.view.flags, data.flag, data.archived) as choice (choice.href)}
 			<a href={choice.href} aria-current={choice.current ? 'true' : undefined}>{choice.name}</a>

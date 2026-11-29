@@ -97,6 +97,8 @@ body {
   font-family: var(--font);
   font-size: var(--text-body);
   line-height: var(--leading);
+  /* A word too long for its line, such as an address, breaks so the page never scrolls sideways. */
+  overflow-wrap: break-word;
   color: var(--text);
   background: var(--page);
 }

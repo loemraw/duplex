@@ -12,6 +12,7 @@ import type {
 	Show,
 	Status,
 	Thread,
+	UnsureReply,
 	ThreadEntry
 } from './types.ts';
 
@@ -290,7 +291,7 @@ export async function mainView(show: Show): Promise<MainView> {
 		.filter((r) => r.archived === (show.archived === true))
 		.filter((r) => flag === undefined || r.flags.some((f) => f.id === flag))
 		.sort((a, b) => (a.arrived < b.arrived ? 1 : a.arrived > b.arrived ? -1 : 0));
-	return { now: NOW, flags: flags(current), rows: shown };
+	return { now: clock(), flags: flags(current), rows: shown };
 }
 
 const DECIDER = 'small-local';
@@ -332,7 +333,10 @@ const dinnerFirst = [
 ];
 const dinnerCount = ['Count me in too. Eight o\'clock works for me.'];
 
-const writtenThreads: Record<string, Omit<Thread, 'reply'>> = {
+/** A thread as the invented data defines it, before replies and what is not decided. */
+type BaseThread = Omit<Thread, 'reply' | 'unsure'>;
+
+const writtenThreads: Record<string, BaseThread> = {
 	't-dinner': {
 		id: 't-dinner',
 		now: NOW,
@@ -426,7 +430,7 @@ const attachmentsOf: Record<string, Attachment[]> = {
 };
 
 /** A thread of one entry, built from the row that stands for it. */
-function fromRow(r: EntryRow & { threadId: string }): Omit<Thread, 'reply'> {
+function fromRow(r: EntryRow & { threadId: string }): BaseThread {
 	return {
 		id: r.threadId,
 		now: NOW,
@@ -453,14 +457,14 @@ function fromRow(r: EntryRow & { threadId: string }): Omit<Thread, 'reply'> {
 }
 
 /** Every thread as the invented data defines it, by id. Looked up with get, never by key. */
-const baseThreads = new Map<string, Omit<Thread, 'reply'>>(Object.entries(writtenThreads));
+const baseThreads = new Map<string, BaseThread>(Object.entries(writtenThreads));
 for (const r of rows) {
 	if (r.threadId !== null && !baseThreads.has(r.threadId)) {
 		baseThreads.set(r.threadId, fromRow({ ...r, threadId: r.threadId }));
 	}
 }
 
-function threadOf(id: string): Omit<Thread, 'reply'> {
+function threadOf(id: string): BaseThread {
 	const found = baseThreads.get(id);
 	if (!found) throw new Error(`No thread ${id}`);
 	return found;
@@ -469,8 +473,21 @@ function threadOf(id: string): Omit<Thread, 'reply'> {
 /** The entries added by replies, by thread id. */
 const added = new Map<string, ThreadEntry[]>();
 
-/** Whether the "lose track" words have already been lost once. */
-let lostOnce = false;
+/** A reply whose outcome is not known, by thread id, with how many tries it has had. */
+interface Unsure extends UnsureReply {
+	tries: number;
+}
+const unsure = new Map<string, Unsure>();
+
+/** How many replies have been sent. The clock of the invented data moves on a minute for each. */
+let sentCount = 0;
+
+/** The clock of the invented data: 10:00, and a minute later for each reply sent. */
+function clock(): string {
+	const total = 10 * 60 + sentCount;
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `2026-11-28T${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}
 
 /** Every entry of a thread as it stands now, oldest first. */
 function entriesOf(id: string): ThreadEntry[] {
@@ -511,7 +528,8 @@ export function reset(): void {
 	states.clear();
 	applied.clear();
 	added.clear();
-	lostOnce = false;
+	unsure.clear();
+	sentCount = 0;
 	for (const t of baseThreads.values()) {
 		for (const e of t.entries) {
 			states.set(e.id, {
@@ -539,10 +557,15 @@ export async function thread(id: string): Promise<Thread | null> {
 	const found = baseThreads.get(id);
 	if (!found) return null;
 	const list = entriesOf(id);
+	const open = unsure.get(id);
 	return {
 		...found,
+		now: clock(),
 		entries: list.map((e) => ({ ...e, ...stateOf(e.id) })),
-		reply: offerFor(list)
+		reply: offerFor(list),
+		unsure: open
+			? { entry: open.entry, to: open.to, words: open.words, names: open.names, why: open.why }
+			: null
 	};
 }
 
@@ -557,58 +580,145 @@ const changes: Record<Organize, Partial<State>> = {
 	'mark-unread': { unread: true }
 };
 
-/*
- * These two sentences exist so that the two rarer outcomes of sending, a refusal and not
- * knowing, can be seen in the interface and tested. Real words never meet them by accident.
- */
-const refusedWords = 'Fail to send this.';
-const lostWords = 'Lose track of this.';
+const notKnown = 'Example Mail stopped answering while it was being sent.';
+const refused = 'Example Mail refused the message.';
 
-async function reply(action: Extract<Action, { kind: 'reply' }>): Promise<Outcome> {
-	const threadId = [...baseThreads.keys()].find((id) =>
-		entriesOf(id).some((e) => e.id === action.entry)
-	);
-	if (threadId === undefined) return { kind: 'failed', why: 'There is no such entry.' };
-	const words = action.words.trim();
-	if (words === '') return { kind: 'failed', why: 'There is nothing to send.' };
-	if (words === refusedWords) {
-		return { kind: 'failed', why: 'Example Mail refused the message.' };
+/** How a try at sending ended. */
+type Attempt = { kind: 'sent' } | { kind: 'failed' | 'unknown'; why: string };
+
+/*
+ * These five sentences exist so that the rarer outcomes of sending can be seen in the
+ * interface and tested: a refusal, not knowing once, not knowing twice, not knowing and then
+ * a refusal, and a slow send. Real words never meet them by accident. `tries` is how many
+ * times the reply has already been tried.
+ */
+async function attempt(words: string, tries: number): Promise<Attempt> {
+	switch (words.trim()) {
+		// Not sent, every time.
+		case 'Fail to send this.':
+			return { kind: 'failed', why: refused };
+		// Not known on the first try, sent on the next.
+		case 'Lose track of this.':
+			return tries === 0 ? { kind: 'unknown', why: notKnown } : { kind: 'sent' };
+		// Not known on the first two tries, sent on the third.
+		case 'Lose track of this twice.':
+			return tries < 2 ? { kind: 'unknown', why: notKnown } : { kind: 'sent' };
+		// Not known on the first try, then not sent every time after.
+		case 'Lose track of this, then fail.':
+			return tries === 0 ? { kind: 'unknown', why: notKnown } : { kind: 'failed', why: refused };
+		// Sent, after a pause.
+		case 'Send this slowly.':
+			await new Promise((resolve) => setTimeout(resolve, 700));
+			return { kind: 'sent' };
+		default:
+			return { kind: 'sent' };
 	}
-	if (words === lostWords && !lostOnce) {
-		lostOnce = true;
-		return { kind: 'unknown', why: 'Example Mail stopped answering while it was being sent.' };
-	}
+}
+
+/** The thread an entry belongs to, if any. */
+function threadHolding(entry: string): string | undefined {
+	return [...baseThreads.keys()].find((id) => entriesOf(id).some((e) => e.id === entry));
+}
+
+/** Who a reply to this entry with this choice goes to. */
+function namesFor(threadId: string, entry: string, to: 'one' | 'everyone'): string[] {
 	const list = entriesOf(threadId);
-	const at = list.findIndex((e) => e.id === action.entry);
-	const offer = offerFor(list.slice(0, at + 1));
-	if (!offer) return { kind: 'failed', why: 'There is no such entry.' };
+	const offer = offerFor(list.slice(0, list.findIndex((e) => e.id === entry) + 1));
+	if (!offer) return [];
+	return to === 'one' && offer.one !== null ? [offer.one] : offer.everyone;
+}
+
+/** Adds the entry a sent reply becomes, in the states its thread has at that moment. */
+function addReply(
+	threadId: string,
+	actionId: string,
+	entry: string,
+	to: 'one' | 'everyone',
+	words: string
+): void {
+	const list = entriesOf(threadId);
+	sentCount++;
 	const made: ThreadEntry = {
-		id: `r-${action.id.slice(0, 8)}`,
+		id: `r-${actionId.slice(0, 8)}`,
 		who: 'You',
-		arrived: NOW,
-		to: action.to === 'one' && offer.one !== null ? [offer.one] : offer.everyone,
+		arrived: clock(),
+		to: namesFor(threadId, entry, to),
 		body: words
 			.split(/\n\s*\n/)
 			.map((p) => p.trim())
 			.filter((p) => p !== ''),
-		quoted: list[at].body,
+		quoted: list.find((e) => e.id === entry)?.body ?? [],
 		attachments: [],
 		unread: false,
 		starred: false,
-		archived: false,
-		muted: false,
+		archived: list.every((e) => stateOf(e.id).archived),
+		muted: list.every((e) => stateOf(e.id).muted),
 		flags: [],
 		cards: []
 	};
-	added.set(threadId, [...(added.get(threadId) ?? []), made]);
-	states.set(made.id, { unread: false, starred: false, archived: false, muted: false });
-	applied.add(action.id);
+	added.set(threadId, [...list.slice(threadOf(threadId).entries.length), made]);
+	states.set(made.id, {
+		unread: false,
+		starred: false,
+		archived: made.archived,
+		muted: made.muted
+	});
+	applied.add(actionId);
+}
+
+async function reply(action: Extract<Action, { kind: 'reply' }>): Promise<Outcome> {
+	const threadId = threadHolding(action.entry);
+	if (threadId === undefined) return { kind: 'failed', why: 'There is no such entry.' };
+	if (unsure.has(threadId)) {
+		return { kind: 'failed', why: 'A reply in this thread is waiting to be decided.' };
+	}
+	if (action.words.trim() === '') return { kind: 'failed', why: 'There is nothing to send.' };
+	const result = await attempt(action.words, 0);
+	if (result.kind === 'failed') return result;
+	if (result.kind === 'unknown') {
+		unsure.set(threadId, {
+			entry: action.entry,
+			to: action.to,
+			words: action.words,
+			names: namesFor(threadId, action.entry, action.to),
+			why: result.why,
+			tries: 1
+		});
+		return result;
+	}
+	addReply(threadId, action.id, action.entry, action.to, action.words);
+	return { kind: 'done' };
+}
+
+async function decide(
+	action: Extract<Action, { kind: 'send-again' | 'leave' }>
+): Promise<Outcome> {
+	if (!baseThreads.has(action.thread)) return { kind: 'failed', why: 'There is no such thread.' };
+	const open = unsure.get(action.thread);
+	if (!open) {
+		return { kind: 'failed', why: 'No reply in this thread is waiting to be decided.' };
+	}
+	if (action.kind === 'leave') {
+		unsure.delete(action.thread);
+		applied.add(action.id);
+		return { kind: 'done' };
+	}
+	const result = await attempt(open.words, open.tries);
+	open.tries++;
+	if (result.kind === 'failed') return result;
+	if (result.kind === 'unknown') {
+		open.why = result.why;
+		return result;
+	}
+	unsure.delete(action.thread);
+	addReply(action.thread, action.id, open.entry, open.to, open.words);
 	return { kind: 'done' };
 }
 
 export async function act(action: Action): Promise<Outcome> {
 	if (applied.has(action.id)) return { kind: 'done' };
 	if (action.kind === 'reply') return reply(action);
+	if (action.kind === 'send-again' || action.kind === 'leave') return decide(action);
 	if (!action.entries.every((id) => states.has(id))) {
 		return { kind: 'failed', why: 'There is no such entry.' };
 	}
@@ -621,9 +731,13 @@ export async function act(action: Action): Promise<Outcome> {
 export async function status(): Promise<Status> {
 	const arrivals = currentRows().map((r) => r.arrived);
 	return {
-		now: NOW,
+		now: clock(),
 		// Times written this way sort as text.
 		newestArrived: arrivals.sort().at(-1) ?? NOW,
-		unreachableModels: [{ name: 'small-local', waiting: 3 }]
+		unreachableModels: [{ name: 'small-local', waiting: 3 }],
+		undecided: [...unsure.keys()].map((threadId) => ({
+			threadId,
+			title: threadOf(threadId).title
+		}))
 	};
 }

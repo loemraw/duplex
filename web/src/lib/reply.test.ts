@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ReplyOffer } from '#lib/data/index.ts';
 import {
+	againFailed,
+	left,
 	maybeSent,
+	sent,
+	sentThrough,
+	stillUnknown,
 	recipients,
 	replyChoices,
 	replyGoesTo,
@@ -75,6 +80,16 @@ describe('sendText', () => {
 		expect(sendText('send', 'send')).toBe('Sending…');
 		expect(sendText('again', 'send')).toBe('Send again');
 		expect(sendText('again', 'again')).toBe('Sending again…');
+	});
+});
+
+describe('what is said', () => {
+	it('says each outcome in words', () => {
+		expect(sent()).toBe('Sent.');
+		expect(left()).toBe('Left as it is.');
+		expect(sentThrough(three)).toBe('Sent through Example Mail from sam@example.org.');
+		expect(againFailed('It broke.')).toBe('Sending it again did not work. It broke.');
+		expect(stillUnknown()).toBe('It is still not known whether it was sent.');
 	});
 });
 

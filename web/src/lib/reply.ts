@@ -37,6 +37,31 @@ export function sendText(which: 'send' | 'again', sending: 'send' | 'again' | nu
 	return sending === 'again' ? 'Sending again…' : 'Send again';
 }
 
+/** What is said once a reply is sent. */
+export function sent(): string {
+	return 'Sent.';
+}
+
+/** What is said once the reader leaves a reply as it is. */
+export function left(): string {
+	return 'Left as it is.';
+}
+
+/** Which source a reply goes through, and from which account. */
+export function sentThrough(offer: ReplyOffer): string {
+	return `Sent through ${offer.through} from ${offer.from}.`;
+}
+
+/** What to say when sending a reply again did not work. */
+export function againFailed(why: string): string {
+	return `Sending it again did not work. ${why}`;
+}
+
+/** What to say when sending a reply again left it not known. */
+export function stillUnknown(): string {
+	return 'It is still not known whether it was sent.';
+}
+
 /** What to say when a reply may or may not have been sent. */
 export function maybeSent(why: string, names: string[]): string {
 	return `${why} If you send it again, ${list(names)} may get it twice.`;
