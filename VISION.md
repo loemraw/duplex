@@ -53,7 +53,7 @@ data, a new type of card or a new model is added by plugging it in.
 | Action | Something the user asks duplex to do: send, react, mark read, archive, delete. |
 | Role | A job done by a model, such as marking what an entry is, filling a card's attributes or gathering entries into a card. |
 | Version | The definition of a kind or a card type at one point in its life: the attributes it has. Versions are numbered. An entry or card is made under one version and stays on it until the user upgrades it. |
-| Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. A patch is as small as one correction or as large as a whole re-run. |
+| Patch | One recorded step that changes the dataset: everything it changed, from what to what, by whom (the user, a connector or a model) and when. |
 
 ## Requirements
 
@@ -117,21 +117,24 @@ data, a new type of card or a new model is added by plugging it in.
 - **Display names are separate.** The interface shows each attribute under a display name.
   Changing a display name changes it everywhere in the interface and nothing in the data,
   and is not a new version.
-- **Old versions stay as they are.** An entry or card made under an older version remains
-  valid and does not show the attributes that came later. A card says that it can be
-  upgraded. A kind says how many of its entries are on an older version.
-- **Upgrading is the user's choice.** Nothing moves to a new version on its own. A card is
-  upgraded alone or with many others, by running understanding on it again under the new
-  version. Entries are upgraded a kind at a time, by code reading their original form
-  again; what the original form does not hold stays missing.
+- **Old versions keep working.** An entry or card on an older version stays valid. It is
+  shown, searched, counted and acted on like any other, by the attributes it has. It does
+  not show attributes that came later, and it says that it can be upgraded.
+- **A card understands its entries under its own version.** A card looks for the attributes
+  its own version has, and no others, in entries of any version. It keeps itself current as
+  new entries join it, without moving to a newer version.
+- **Upgrading is the user's choice.** Nothing moves to a new version on its own. The user
+  upgrades one entry or one card at a time. An upgraded card understands its entries again
+  under the newest version. An upgraded entry has its original form read again by code;
+  what the original form does not hold stays missing.
 - **An entry upgrade is checked.** It fills the new attributes and leaves the existing ones
   as they were. Any existing value it would alter is shown to the user before it is applied.
-- **Missing is told apart from empty.** An attribute that was never looked for is distinct
-  from one that was looked for and not found. Counts and totals say how many entries or
-  cards they leave out for lacking an attribute.
+- **Gaps are shown as gaps.** An attribute that was never looked for is distinct from one
+  that was looked for and not found. A list, a count, a total or any value computed from
+  several entries or cards says what it left out for lacking an attribute.
 - **Every change is a patch.** Whatever changes the dataset is recorded as a patch: what it
   changed, from what to what, by whom (the user, a connector, or a model and its
-  configuration) and when. A whole re-run is one patch.
+  configuration) and when. Everything one step changes is one patch.
 - **Nothing is overwritten.** A patch adds to the history. The earlier state stays and can
   be looked at, and the dataset can be seen as it stood at an earlier time.
 - **Any patch can be undone.** Undoing a patch made by a model never discards what the user
@@ -139,9 +142,9 @@ data, a new type of card or a new model is added by plugging it in.
 
 ### Understanding
 
-- **Read from content.** What an entry's content says (a receipt's total, a booking's
-  dates, a tracking number) is read by a model and lands on a card or a mark, traced back
-  to the entry. It never lands on the entry itself.
+- **A card reads its entries.** A card fills its attributes from what its entries say (a
+  receipt's total, a booking's dates, a tracking number), read by a model and traced back
+  to the entry. Nothing a model reads is written to the entry itself.
 - **Gathered into cards.** Entries about the same thing are gathered into one card. A card
   draws on any source and any kind: a trip holds the airline's and the hotel's emails, the
   chat that planned it, the charges on the card and the calendar events.
@@ -153,16 +156,15 @@ data, a new type of card or a new model is added by plugging it in.
   bill coming due, a trip coming up.
 - **Correctable.** The user can change anything a model decided: an attribute, a mark,
   which card an entry is on, whether two cards are one, whether a card should exist. A
-  correction is never overwritten by a model, a re-run or an upgrade.
+  correction is never overwritten by a model or an upgrade.
 - **Unsure means empty.** A model that is not sure leaves an attribute empty or an entry off
   a card. It does not guess.
 - **Changes apply forward.** A new model, new instructions or a new version of a kind or a
   card type applies to what is taken in from then on. Nothing already there changes on its
   own.
-- **Re-running is the user's choice.** The user can have understanding run again over a
-  chosen part of history: one card, one card type, one source, a span of time. The result
-  is a patch shown against what is there now, and the user applies all of it, part of it or
-  none.
+- **Understanding again is the user's choice.** The user can have one card understand its
+  entries again. The result is a patch shown against what is there now, which the user
+  applies or discards.
 - **Never in the way.** Storing and showing an entry never waits on a model. When a model is
   unavailable, entries keep arriving and are understood when it returns.
 
@@ -244,7 +246,7 @@ the second kind is built, not before.
 - **A kind** (transactions, calendar events): its attributes, its view, its actions and how
   it reads to a model. Every source of that kind is then only a connector.
 - **A card type** (a subscription, a warranty): its attributes, what belongs on it and its
-  view. It applies from then on; the user can have stored history searched for it.
+  view. It applies from then on.
 - **A model**: a configuration.
 - **One connector contract.** Connectors talk to duplex only through one documented,
   versioned contract, in any language, and share no code or storage with the rest of duplex.
