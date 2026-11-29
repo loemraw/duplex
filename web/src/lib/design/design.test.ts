@@ -43,6 +43,34 @@ const classes: Record<string, string> = {
 	error: 'Question'
 };
 
+/** The words inside the string literals of a piece of code. Other words are names, not classes. */
+function literalWords(code: string): string[] {
+	const words: string[] = [];
+	for (const literal of code.matchAll(/'([^']*)'|"([^"]*)"|`([^`]*)`/g)) {
+		words.push(...(literal[1] ?? literal[2] ?? literal[3] ?? '').split(/[^A-Za-z0-9_-]+/));
+	}
+	return words;
+}
+
+/** Every class a Svelte source gives an element: in class attributes and in class directives. */
+function classesIn(source: string): string[] {
+	const names: string[] = [];
+	for (const match of source.matchAll(/class=("[^"]*"|'[^']*'|\{[^}]*\}|[^\s>]+)/g)) {
+		const value = match[1]!;
+		if (value.startsWith('{')) {
+			names.push(...literalWords(value.slice(1, -1)));
+		} else if (value.startsWith('"') || value.startsWith("'")) {
+			const inside = value.slice(1, -1);
+			names.push(...inside.replace(/\{[^}]*\}/g, ' ').split(/[^A-Za-z0-9_-]+/));
+			for (const part of inside.matchAll(/\{([^}]*)\}/g)) names.push(...literalWords(part[1]!));
+		} else {
+			names.push(...value.split(/[^A-Za-z0-9_-]+/));
+		}
+	}
+	for (const match of source.matchAll(/class:([A-Za-z0-9_-]+)/g)) names.push(match[1]!);
+	return names.filter(Boolean);
+}
+
 describe('the design language', () => {
 	it('shows every component on the specimen page', () => {
 		const names = Object.keys(sources)
@@ -61,14 +89,16 @@ describe('the design language', () => {
 			for (const match of source.matchAll(/<(button|nav|dl|dt|dd|fieldset|legend)\b/g)) {
 				offences.push(`${path} writes <${match[1]}; use ${tags[match[1]!]}`);
 			}
-			for (const match of source.matchAll(/type=["']?(radio|checkbox)/g)) {
+			for (const match of source.matchAll(/type=(?:["']?|\{[^}]*?['"`])(radio|checkbox)\b/g)) {
 				offences.push(`${path} writes a ${match[1]}; use Choices and Choice`);
 			}
-			for (const match of source.matchAll(/class=("[^"]*"|'[^']*'|\{[^}]*\})/g)) {
-				for (const token of match[1]!.split(/[^A-Za-z0-9_-]+/)) {
-					if (Object.hasOwn(classes, token)) {
-						offences.push(`${path} writes the class ${token}; use ${classes[token]}`);
-					}
+			for (const match of source.matchAll(/<input\b[^>]*\btype=["']?(submit|button|reset|image)\b/g)) {
+				offences.push(`${path} writes an input of type ${match[1]}; use Button`);
+			}
+			if (/role=["']?button\b/.test(source)) offences.push(`${path} writes role button; use Button`);
+			for (const name of classesIn(source)) {
+				if (Object.hasOwn(classes, name)) {
+					offences.push(`${path} writes the class ${name}; use ${classes[name]}`);
 				}
 			}
 		}

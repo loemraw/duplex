@@ -289,6 +289,49 @@ describe('EntryInThread', () => {
 		const open = q<HTMLDetailsElement>(draw(EntryInThread, { ...props, open: true, children: words('x') }), 'details')!;
 		expect(open.open).toBe(true);
 	});
+
+	it('can be bound to a value that is not set yet', () => {
+		let value: boolean | undefined;
+		const details = q<HTMLDetailsElement>(
+			draw(EntryInThread, {
+				...props,
+				children: words('x'),
+				get open() {
+					return value;
+				},
+				set open(v: boolean | undefined) {
+					value = v;
+				}
+			}),
+			'details'
+		)!;
+		expect(details.open).toBe(false);
+	});
+
+	it('tells the view when the reader opens or folds it', () => {
+		let value: boolean | undefined;
+		const details = q<HTMLDetailsElement>(
+			draw(EntryInThread, {
+				...props,
+				children: words('x'),
+				get open() {
+					return value;
+				},
+				set open(v: boolean | undefined) {
+					value = v;
+				}
+			}),
+			'details'
+		)!;
+		details.open = true;
+		details.dispatchEvent(new Event('toggle'));
+		flushSync();
+		expect(value).toBe(true);
+		details.open = false;
+		details.dispatchEvent(new Event('toggle'));
+		flushSync();
+		expect(value).toBe(false);
+	});
 });
 
 describe('Question', () => {
@@ -371,6 +414,18 @@ describe('Choices and Choice', () => {
 		const onchoose = vi.fn();
 		q<HTMLInputElement>(draw(Choice, { onchoose, children: words('x') }), 'input')!.click();
 		expect(onchoose).toHaveBeenCalledTimes(1);
+		expect(onchoose).toHaveBeenCalledWith(true);
+	});
+
+	it('says so when a choice among several is taken back', () => {
+		const onchoose = vi.fn();
+		const input = q<HTMLInputElement>(
+			draw(Choice, { several: true, checked: true, onchoose, children: words('x') }),
+			'input'
+		)!;
+		input.click();
+		expect(onchoose).toHaveBeenCalledTimes(1);
+		expect(onchoose).toHaveBeenCalledWith(false);
 	});
 
 	it('ignores presses while it is locked, and keeps the keyboard', () => {

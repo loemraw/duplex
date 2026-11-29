@@ -21,8 +21,11 @@
 		checked?: boolean;
 		/** Whether the answer can no longer be changed. The box keeps the keyboard and ignores presses. */
 		locked?: boolean;
-		/** What choosing it does. */
-		onchoose?: (() => void) | undefined;
+		/**
+		 * What happens when the reader chooses it, or with `several` takes the choice back. It is
+		 * handed whether it is now chosen.
+		 */
+		onchoose?: ((chosen: boolean) => void) | undefined;
 		/** The words beside the box. */
 		children: Snippet;
 	} = $props();
@@ -33,4 +36,4 @@
 	}
 </script>
 
-<label><input {...rest} type={several ? 'checkbox' : 'radio'} {checked} aria-disabled={locked ? 'true' : undefined} onclick={click} onchange={() => onchoose?.()}> {@render children()}</label>
+<label><input {...rest} type={several ? 'checkbox' : 'radio'} {checked} aria-disabled={locked ? 'true' : undefined} onclick={click} onchange={(event) => onchoose?.(event.currentTarget.checked)}> {@render children()}</label>
