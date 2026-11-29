@@ -119,7 +119,8 @@ data, a new type of card or a new model is added by plugging it in.
 
 - **Kinds and card types have versions.** When the fields of a kind or the attributes of a
   card type change, that is a new numbered version. Every entry and every card records the
-  version it was made under. A new model or new instructions is not a new version.
+  version it was made under. A new model or new instructions is not a new version: a
+  version says what is looked for, a configuration how.
 - **Names and meanings never change.** A version can add fields or attributes and remove
   them. It never renames one or changes what it means, so a name means the same thing in
   every version that has it, and a query over it covers exactly those versions.
@@ -136,6 +137,8 @@ data, a new type of card or a new model is added by plugging it in.
   upgrades one entry or one card at a time. An upgraded card understands its entries again
   under the newest version. An upgraded entry has its original form read again by code;
   what the original form does not hold stays missing.
+- **An upgrade never changes which entries a card holds.** The card understands the
+  entries it already holds under the newest version. It does not look for more.
 - **An entry upgrade is checked.** It fills the new fields and leaves the existing ones
   as they were. Any existing value it would alter is shown to the user before it is applied.
 - **Gaps are shown as gaps.** A field or attribute that was never looked for is distinct
@@ -157,6 +160,9 @@ data, a new type of card or a new model is added by plugging it in.
 - **Gathered into cards.** Entries about the same thing are gathered into one card. A card
   draws on any source and any kind: a trip holds the airline's and the hotel's emails, the
   chat that planned it, the charges on the card and the calendar events.
+- **An entry is put on a card when it arrives.** Each new entry is judged once, when it
+  arrives: it joins an existing card, starts a new one, or neither. The rule for what
+  belongs on a card is part of the instructions, not of the version, and applies forward.
 - **Cards within cards.** A trip has its flights and its stay; a purchase has its shipment.
 - **Flagged.** Each entry is flagged with what it is to the user: from a person, a receipt,
   a promotion, a newsletter, a sign-in code. Views filter on the flags. A flag never
@@ -229,7 +235,8 @@ data, a new type of card or a new model is added by plugging it in.
 - **Any model.** Any model that fulfils a role's contract can be assigned to it, local or
   cloud, role by role, by changing a setting.
 - **Configurations.** What is assigned, recorded and compared is a configuration: a model
-  together with its instructions and parameters.
+  together with its instructions and parameters. A configuration never changes: a different
+  model, different instructions or a different parameter is a new configuration.
 - **Every run recorded.** A model run records its configuration, duration, cost and result.
 - **Scored against the user.** The user's corrections are the answer key. Each configuration
   has running numbers per role: how often it agreed with the user, how fast, at what cost.
