@@ -28,5 +28,7 @@ This file holds only what an agent must know and could not find in the code or i
   means and why the existing terms do not cover it, and let the user decide. Never introduce
   one in passing, whether in conversation, code, interface copy or documentation. An agreed
   term is added to the table in `VISION.md`.
+- **Loose terms are called out.** When the user uses a defined term for something else, or
+  another word for something that has a term, say so at the time and name the term meant.
 - **Agent instructions live in `AGENTS.md` only.** Do not add `CLAUDE.md` files; their
   presence stops this file from loading.
