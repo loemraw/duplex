@@ -23,6 +23,8 @@ Ideas to build later, in no order. `VISION.md` says what duplex is to become.
 - Let the user hide an entry.
   - A hidden entry is left out of views and search unless hidden entries are asked for.
   - It is still never deleted.
+- Carry instruction additions forward when a card type gets a new version.
+  - For now a new version starts without them, so each one is thought through again.
 - Let a model prepare an action for the user to approve.
   - A drafted reply is an example.
   - This is set aside for now.
