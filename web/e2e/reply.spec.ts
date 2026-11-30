@@ -57,10 +57,12 @@ test('asks for words before sending', async ({ page }) => {
 	await expect(page.getByText('Write a message before sending.')).toBeVisible();
 	await expect(message(page)).toBeFocused();
 	await expect(message(page)).toHaveAttribute('aria-invalid', 'true');
+	await expect(message(page)).toHaveAccessibleDescription('Write a message before sending.');
 	await expect(entries(page)).toHaveCount(4);
 	await message(page).pressSequentially('a');
 	await expect(page.getByText('Write a message before sending.')).toHaveCount(0);
 	await expect(message(page)).not.toHaveAttribute('aria-invalid', 'true');
+	await expect(message(page)).toHaveAccessibleDescription('');
 });
 
 test('says when a reply was not sent, and keeps the words', async ({ page }) => {
