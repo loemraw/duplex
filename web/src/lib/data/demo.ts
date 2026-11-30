@@ -8,6 +8,8 @@ import type {
 	MainView,
 	Organize,
 	Outcome,
+	PendingReply,
+	ReplyOffer,
 	Show,
 	Status,
 	Thread,
@@ -257,13 +259,23 @@ function flags(current: EntryRow[]): Flag[] {
 	}));
 }
 
-/** The rows as they stand now: their states come from the entries they stand for. */
+/** The rows as they stand now: a row shows the newest entry of its thread, and its states. */
 function currentRows(): EntryRow[] {
 	return rows.map((r) => {
-		const ids = r.threadId === null ? [r.id] : threadOf(r.threadId).entries.map((e) => e.id);
-		const own = ids.map((id) => stateOf(id));
+		if (r.threadId === null) return { ...r, ...stateOf(r.id) };
+		const list = entriesOf(r.threadId);
+		const newest = list[list.length - 1];
+		const own = list.map((e) => stateOf(e.id));
 		return {
 			...r,
+			id: newest.id,
+			who: newest.who,
+			snippet: newest.body[0] ?? '',
+			arrived: newest.arrived,
+			attachments: newest.attachments.length,
+			flags: newest.flags.map(({ id, name }) => ({ id, name })),
+			cards: newest.cards.map(({ id, type, title }) => ({ id, type, title })),
+			inThread: list.length,
 			unread: own.some((s) => s.unread),
 			starred: own.some((s) => s.starred),
 			archived: own.every((s) => s.archived),
@@ -279,7 +291,7 @@ export async function mainView(show: Show): Promise<MainView> {
 		.filter((r) => r.archived === (show.archived === true))
 		.filter((r) => flag === undefined || r.flags.some((f) => f.id === flag))
 		.sort((a, b) => (a.arrived < b.arrived ? 1 : a.arrived > b.arrived ? -1 : 0));
-	return { now: NOW, flags: flags(current), rows: shown };
+	return { now: clock(), flags: flags(current), rows: shown };
 }
 
 const DECIDER = 'small-local';
@@ -321,7 +333,10 @@ const dinnerFirst = [
 ];
 const dinnerCount = ['Count me in too. Eight o\'clock works for me.'];
 
-const writtenThreads: Record<string, Thread> = {
+/** A thread as the invented data defines it, before replies and what is not decided. */
+type BaseThread = Omit<Thread, 'reply' | 'pending'>;
+
+const writtenThreads: Record<string, BaseThread> = {
 	't-dinner': {
 		id: 't-dinner',
 		now: NOW,
@@ -415,7 +430,7 @@ const attachmentsOf: Record<string, Attachment[]> = {
 };
 
 /** A thread of one entry, built from the row that stands for it. */
-function fromRow(r: EntryRow & { threadId: string }): Thread {
+function fromRow(r: EntryRow & { threadId: string }): BaseThread {
 	return {
 		id: r.threadId,
 		now: NOW,
@@ -442,17 +457,48 @@ function fromRow(r: EntryRow & { threadId: string }): Thread {
 }
 
 /** Every thread as the invented data defines it, by id. Looked up with get, never by key. */
-const baseThreads = new Map<string, Thread>(Object.entries(writtenThreads));
+const baseThreads = new Map<string, BaseThread>(Object.entries(writtenThreads));
 for (const r of rows) {
 	if (r.threadId !== null && !baseThreads.has(r.threadId)) {
 		baseThreads.set(r.threadId, fromRow({ ...r, threadId: r.threadId }));
 	}
 }
 
-function threadOf(id: string): Thread {
+function threadOf(id: string): BaseThread {
 	const found = baseThreads.get(id);
 	if (!found) throw new Error(`No thread ${id}`);
 	return found;
+}
+
+/** The entries added by replies, by thread id. */
+const added = new Map<string, ThreadEntry[]>();
+
+/** The reply the reader sent that is not settled, by thread id. */
+const pending = new Map<string, PendingReply>();
+
+/** How many replies have been sent. The clock of the invented data moves on a minute for each. */
+let sentCount = 0;
+
+/** The clock of the invented data: 10:00, and a minute later for each reply sent. */
+function clock(): string {
+	const total = 10 * 60 + sentCount;
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `2026-11-28T${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}
+
+/** Every entry of a thread as it stands now, oldest first. */
+function entriesOf(id: string): ThreadEntry[] {
+	return [...threadOf(id).entries, ...(added.get(id) ?? [])];
+}
+
+/** What replying to the newest of these entries would be. */
+function offerFor(list: ThreadEntry[]): ReplyOffer | null {
+	const newest = list[list.length - 1];
+	if (!newest) return null;
+	const others = newest.to.filter((name) => name !== 'you');
+	const everyone = newest.who === 'You' ? newest.to : [newest.who, ...others];
+	const one = newest.who !== 'You' && everyone.length > 1 ? newest.who : null;
+	return { entry: newest.id, one, everyone, through: 'Example Mail', from: 'sam@example.org' };
 }
 
 /** The four states duplex keeps for an entry. */
@@ -478,6 +524,9 @@ function stateOf(id: string): State {
 export function reset(): void {
 	states.clear();
 	applied.clear();
+	added.clear();
+	pending.clear();
+	sentCount = 0;
 	for (const t of baseThreads.values()) {
 		for (const e of t.entries) {
 			states.set(e.id, {
@@ -504,7 +553,15 @@ reset();
 export async function thread(id: string): Promise<Thread | null> {
 	const found = baseThreads.get(id);
 	if (!found) return null;
-	return { ...found, entries: found.entries.map((e) => ({ ...e, ...stateOf(e.id) })) };
+	const list = entriesOf(id);
+	const open = pending.get(id);
+	return {
+		...found,
+		now: clock(),
+		entries: list.map((e) => ({ ...e, ...stateOf(e.id) })),
+		reply: offerFor(list),
+		pending: open ? { ...open } : null
+	};
 }
 
 const changes: Record<Organize, Partial<State>> = {
@@ -518,8 +575,171 @@ const changes: Record<Organize, Partial<State>> = {
 	'mark-unread': { unread: true }
 };
 
+const notKnown = 'Example Mail stopped answering while it was being sent.';
+const refused = 'Example Mail refused the message.';
+
+/** How a try at sending ended. */
+type Attempt = { kind: 'sent' } | { kind: 'failed' | 'unknown'; why: string };
+
+// Long enough for a reader, or a test on a slow machine, to leave the thread and come back.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 1500));
+
+/*
+ * These six sentences exist so that the rarer outcomes of sending can be seen in the
+ * interface and tested: a refusal, not knowing once, not knowing twice, not knowing and then
+ * a refusal, a slow send and a slow refusal. Real words never meet them by accident. `tries`
+ * is how many times the reply has already been tried.
+ */
+async function attempt(words: string, tries: number): Promise<Attempt> {
+	switch (words.trim()) {
+		// Not sent, every time.
+		case 'Fail to send this.':
+			return { kind: 'failed', why: refused };
+		// Not sent, every time, after a pause.
+		case 'Fail to send this slowly.':
+			await pause();
+			return { kind: 'failed', why: refused };
+		// Not known on the first try, sent on the next.
+		case 'Lose track of this.':
+			return tries === 0 ? { kind: 'unknown', why: notKnown } : { kind: 'sent' };
+		// Not known on the first two tries, sent on the third.
+		case 'Lose track of this twice.':
+			return tries < 2 ? { kind: 'unknown', why: notKnown } : { kind: 'sent' };
+		// Not known on the first try, then not sent every time after.
+		case 'Lose track of this, then fail.':
+			return tries === 0 ? { kind: 'unknown', why: notKnown } : { kind: 'failed', why: refused };
+		// Sent, after a pause.
+		case 'Send this slowly.':
+			await pause();
+			return { kind: 'sent' };
+		default:
+			return { kind: 'sent' };
+	}
+}
+
+/** The thread an entry belongs to, if any. */
+function threadHolding(entry: string): string | undefined {
+	return [...baseThreads.keys()].find((id) => entriesOf(id).some((e) => e.id === entry));
+}
+
+/** Who a reply to this entry with this choice goes to. */
+function namesFor(threadId: string, entry: string, to: 'one' | 'everyone'): string[] {
+	const list = entriesOf(threadId);
+	const offer = offerFor(list.slice(0, list.findIndex((e) => e.id === entry) + 1));
+	if (!offer) return [];
+	return to === 'one' && offer.one !== null ? [offer.one] : offer.everyone;
+}
+
+/** Adds the entry a sent reply becomes, in the states its thread has at that moment. */
+function addReply(
+	threadId: string,
+	actionId: string,
+	entry: string,
+	to: 'one' | 'everyone',
+	words: string
+): void {
+	const list = entriesOf(threadId);
+	sentCount++;
+	const made: ThreadEntry = {
+		id: `r-${actionId.slice(0, 8)}`,
+		who: 'You',
+		arrived: clock(),
+		to: namesFor(threadId, entry, to),
+		body: words
+			.split(/\n\s*\n/)
+			.map((p) => p.trim())
+			.filter((p) => p !== ''),
+		quoted: list.find((e) => e.id === entry)?.body ?? [],
+		attachments: [],
+		unread: false,
+		starred: false,
+		archived: list.every((e) => stateOf(e.id).archived),
+		muted: list.every((e) => stateOf(e.id).muted),
+		flags: [],
+		cards: []
+	};
+	added.set(threadId, [...list.slice(threadOf(threadId).entries.length), made]);
+	states.set(made.id, {
+		unread: false,
+		starred: false,
+		archived: made.archived,
+		muted: made.muted
+	});
+	applied.add(actionId);
+}
+
+const being = 'A reply in this thread is being sent.';
+const waitingToBeDecided = 'A reply in this thread is waiting to be decided.';
+const nothingWaits = 'No reply in this thread is waiting to be decided.';
+
+async function reply(action: Extract<Action, { kind: 'reply' }>): Promise<Outcome> {
+	const threadId = threadHolding(action.entry);
+	if (threadId === undefined) return { kind: 'failed', why: 'There is no such entry.' };
+	const earlier = pending.get(threadId);
+	if (earlier?.state === 'sending') return { kind: 'failed', why: being };
+	if (earlier?.state === 'unsure') return { kind: 'failed', why: waitingToBeDecided };
+	if (action.words.trim() === '') return { kind: 'failed', why: 'There is nothing to send.' };
+	// On its way from this moment, so that anything that looks meanwhile sees it.
+	const sending: PendingReply = {
+		state: 'sending',
+		entry: action.entry,
+		to: action.to,
+		words: action.words,
+		names: namesFor(threadId, action.entry, action.to),
+		why: null,
+		again: null,
+		tries: 1
+	};
+	pending.set(threadId, sending);
+	const result = await attempt(action.words, 0);
+	if (result.kind === 'sent') {
+		pending.delete(threadId);
+		addReply(threadId, action.id, action.entry, action.to, action.words);
+		return { kind: 'done' };
+	}
+	pending.set(threadId, {
+		...sending,
+		state: result.kind === 'failed' ? 'not-sent' : 'unsure',
+		why: result.why
+	});
+	return result;
+}
+
+async function decide(
+	action: Extract<Action, { kind: 'send-again' | 'leave' }>
+): Promise<Outcome> {
+	if (!baseThreads.has(action.thread)) return { kind: 'failed', why: 'There is no such thread.' };
+	const open = pending.get(action.thread);
+	if (action.kind === 'leave') {
+		if (!open) return { kind: 'failed', why: nothingWaits };
+		if (open.state === 'sending') return { kind: 'failed', why: being };
+		pending.delete(action.thread);
+		applied.add(action.id);
+		return { kind: 'done' };
+	}
+	if (open?.state !== 'unsure') return { kind: 'failed', why: nothingWaits };
+	const earlierWhy = open.why;
+	pending.set(action.thread, { ...open, state: 'sending', why: null, again: null, tries: open.tries + 1 });
+	const result = await attempt(open.words, open.tries);
+	if (result.kind === 'sent') {
+		pending.delete(action.thread);
+		addReply(action.thread, action.id, open.entry, open.to, open.words);
+		return { kind: 'done' };
+	}
+	pending.set(action.thread, {
+		...open,
+		state: 'unsure',
+		why: result.kind === 'failed' ? earlierWhy : result.why,
+		again: { kind: result.kind, why: result.why },
+		tries: open.tries + 1
+	});
+	return result;
+}
+
 export async function act(action: Action): Promise<Outcome> {
 	if (applied.has(action.id)) return { kind: 'done' };
+	if (action.kind === 'reply') return reply(action);
+	if (action.kind === 'send-again' || action.kind === 'leave') return decide(action);
 	if (!action.entries.every((id) => states.has(id))) {
 		return { kind: 'failed', why: 'There is no such entry.' };
 	}
@@ -530,9 +750,18 @@ export async function act(action: Action): Promise<Outcome> {
 }
 
 export async function status(): Promise<Status> {
+	const arrivals = currentRows().map((r) => r.arrived);
 	return {
-		now: NOW,
-		newestArrived: '2026-11-28T09:42',
-		unreachableModels: [{ name: 'small-local', waiting: 3 }]
+		now: clock(),
+		// Times written this way sort as text.
+		newestArrived: arrivals.sort().at(-1) ?? NOW,
+		unreachableModels: [{ name: 'small-local', waiting: 3 }],
+		undecided: [...pending]
+			.filter(([, reply]) => reply.state !== 'sending')
+			.map(([threadId, reply]) => ({
+				threadId,
+				title: threadOf(threadId).title,
+				state: reply.state as 'not-sent' | 'unsure'
+			}))
 	};
 }

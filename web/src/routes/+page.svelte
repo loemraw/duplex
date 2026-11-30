@@ -3,6 +3,7 @@
 	import Links from '#lib/design/Links.svelte';
 	import Notice from '#lib/design/Notice.svelte';
 	import Rows from '#lib/design/Rows.svelte';
+	import { waiting } from '#lib/reply.ts';
 	import { asRows, groupByDay } from '#lib/rows.ts';
 	import { waitingEntries } from '#lib/words.ts';
 	import type { PageProps } from './$types';
@@ -23,6 +24,13 @@
 	{#each data.status.unreachableModels as model (model.name)}
 		<Notice kind="problem">
 			<p><strong>The model {model.name} cannot be reached.</strong> {waitingEntries(model.waiting)} <a href="/status">Status</a></p>
+		</Notice>
+	{/each}
+
+	{#each data.status.undecided as undecided (undecided.threadId)}
+		{@const said = waiting(undecided.state)}
+		<Notice kind="decide">
+			<p><strong>{said.lead}</strong> {said.before}<a href="/threads/{undecided.threadId}">{undecided.title}</a>{said.after}</p>
 		</Notice>
 	{/each}
 

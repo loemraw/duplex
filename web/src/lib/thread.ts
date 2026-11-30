@@ -66,15 +66,6 @@ export function unreadIn(thread: Thread): string[] {
 	return thread.entries.filter((e) => e.unread).map((e) => e.id);
 }
 
-/**
- * The entries to mark read now that a thread is on the page. `shown` is the thread the page
- * was showing before, or null when it showed none. Only a thread that has just come onto the
- * page is marked, so one the reader marks unread while they stay on it is left alone.
- */
-export function toMarkRead(thread: Thread, shown: string | null): string[] {
-	return shown === thread.id ? [] : unreadIn(thread);
-}
-
 /** An entry as the thread view lays it out. */
 export interface Laid {
 	entry: ThreadEntry;

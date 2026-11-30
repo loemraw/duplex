@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { act, mainView, reset, status, thread } from './demo.ts';
+import type { Organize } from './types.ts';
 
 beforeEach(reset);
 
@@ -95,7 +96,7 @@ describe('mainView', () => {
 describe('act', () => {
 	const dinnerIds = ['e1-1', 'e1-2', 'e1-3', 'e1'];
 	let n = 0;
-	const action = (kind: Parameters<typeof act>[0]['kind'], entries: string[], id = `a${n++}`) => ({
+	const action = (kind: Organize, entries: string[], id = `a${n++}`) => ({
 		id,
 		kind,
 		entries
@@ -173,12 +174,336 @@ describe('act', () => {
 	});
 });
 
+describe('replying', () => {
+	const send = (id: string, entry: string, words: string, to: 'one' | 'everyone' = 'everyone') =>
+		act({ id, kind: 'reply', entry, to, words });
+	const again = (id: string, threadId = 't-dinner') =>
+		act({ id, kind: 'send-again', thread: threadId });
+	const leave = (id: string, threadId = 't-dinner') => act({ id, kind: 'leave', thread: threadId });
+	const dinner = async () => (await thread('t-dinner'))!;
+	const pendingOf = async () => (await dinner()).pending;
+	const people = ['Marta Oliveira', 'Tomás Ribeiro', 'Inês Carvalho'];
+	const notKnown = 'Example Mail stopped answering while it was being sent.';
+	const refused = 'Example Mail refused the message.';
+
+	it('offers a reply to the newest entry of a thread', async () => {
+		expect((await dinner()).reply).toEqual({
+			entry: 'e1',
+			one: 'Marta Oliveira',
+			everyone: people,
+			through: 'Example Mail',
+			from: 'sam@example.org'
+		});
+	});
+
+	it('offers no choice for a sender who wrote to no one else', async () => {
+		expect((await thread('t-bill'))?.reply).toMatchObject({
+			entry: 'e4',
+			one: null,
+			everyone: ['Fernhill Energy']
+		});
+	});
+
+	it('offers no choice once the newest entry is the user\'s own', async () => {
+		await send('abcdefgh1', 'e1', 'Hello');
+		expect((await dinner()).reply).toMatchObject({ entry: 'r-abcdefgh', one: null, everyone: people });
+	});
+
+	it('adds an entry at the end for a reply to everyone', async () => {
+		expect(await send('11111111-aaaa', 'e1', 'First.\n\n  Second.  \n\n\n')).toEqual({ kind: 'done' });
+		const found = await dinner();
+		expect(found.entries).toHaveLength(5);
+		expect(found.pending).toBeNull();
+		expect(found.entries[4]).toMatchObject({
+			id: 'r-11111111',
+			who: 'You',
+			arrived: '2026-11-28T10:01',
+			to: people,
+			body: ['First.', 'Second.'],
+			quoted: found.entries[3].body,
+			attachments: [],
+			flags: [],
+			cards: [],
+			unread: false,
+			starred: false,
+			archived: false,
+			muted: false
+		});
+		const first = (await mainView({})).rows[0];
+		expect(first).toMatchObject({ id: 'r-11111111', who: 'You', snippet: 'First.', inThread: 5 });
+	});
+
+	it('adds an entry to the sender alone for a reply to one', async () => {
+		await send('22222222-aaaa', 'e1', 'Only you.', 'one');
+		expect((await dinner()).entries[4].to).toEqual(['Marta Oliveira']);
+	});
+
+	it('adds one entry when the same id is delivered twice', async () => {
+		await send('33333333-aaaa', 'e1', 'Once.');
+		await send('33333333-aaaa', 'e1', 'Once.');
+		expect((await dinner()).entries).toHaveLength(5);
+	});
+
+	it('sends nothing for blank words or an entry that does not exist', async () => {
+		expect(await send('a1', 'e1', ' \n ')).toEqual({ kind: 'failed', why: 'There is nothing to send.' });
+		expect(await send('a2', 'nope', 'Hello')).toEqual({ kind: 'failed', why: 'There is no such entry.' });
+		expect(await send('a3', 'toString', 'Hello')).toEqual({ kind: 'failed', why: 'There is no such entry.' });
+		expect((await dinner()).entries).toHaveLength(4);
+		expect(await pendingOf()).toBeNull();
+	});
+
+	it('keeps the states of an archived or a muted thread', async () => {
+		await act({ id: 'm1', kind: 'mute', entries: ['e1-1', 'e1-2', 'e1-3', 'e1'] });
+		await send('r1111111', 'e1', 'Hello');
+		expect((await dinner()).entries[4]).toMatchObject({ muted: true, archived: false });
+		await act({ id: 'm2', kind: 'archive', entries: ['e1-1', 'e1-2', 'e1-3', 'e1', 'r-r1111111'] });
+		await send('r2222222', 'r-r1111111', 'Again');
+		expect((await dinner()).entries[5]).toMatchObject({ muted: true, archived: true });
+		expect((await mainView({ archived: true })).rows.map((r) => r.threadId)).toContain('t-dinner');
+	});
+
+	it('moves the clock on a minute for each reply sent, so the latest sorts first', async () => {
+		await send('c1111111', 'e1', 'In the dinner thread.');
+		await send('c2222222', 'e4', 'In the bill thread.');
+		const view = await mainView({});
+		expect(view.now).toBe('2026-11-28T10:02');
+		expect(view.rows.slice(0, 2).map((r) => r.threadId)).toEqual(['t-bill', 't-dinner']);
+		expect((await thread('t-dinner'))?.now).toBe('2026-11-28T10:02');
+		expect((await status()).now).toBe('2026-11-28T10:02');
+	});
+
+	describe('a reply on its way', () => {
+		it('is on its way from the moment it is accepted, and refuses another meanwhile', async () => {
+			const first = send('s1', 'e1', 'Send this slowly.', 'one');
+			expect(await pendingOf()).toMatchObject({
+				state: 'sending',
+				entry: 'e1',
+				to: 'one',
+				words: 'Send this slowly.',
+				names: ['Marta Oliveira'],
+				why: null,
+				again: null,
+				tries: 1
+			});
+			expect(await send('s2', 'e1', 'Something else.')).toEqual({
+				kind: 'failed',
+				why: 'A reply in this thread is being sent.'
+			});
+			expect(await leave('s3')).toEqual({ kind: 'failed', why: 'A reply in this thread is being sent.' });
+			expect((await status()).undecided).toEqual([]);
+			expect(await first).toEqual({ kind: 'done' });
+			expect(await pendingOf()).toBeNull();
+			expect((await dinner()).entries).toHaveLength(5);
+		});
+
+		it('is not sent after a pause for "Fail to send this slowly."', async () => {
+			const first = send('f1', 'e1', 'Fail to send this slowly.');
+			expect((await pendingOf())?.state).toBe('sending');
+			expect(await first).toEqual({ kind: 'failed', why: refused });
+			expect(await pendingOf()).toMatchObject({ state: 'not-sent', why: refused, tries: 1 });
+		});
+	});
+
+	describe('a reply that was not sent', () => {
+		it('is kept, and listed as waiting on the reader', async () => {
+			expect(await send('n1', 'e1', ' Fail to send this. ')).toEqual({ kind: 'failed', why: refused });
+			expect(await pendingOf()).toMatchObject({
+				state: 'not-sent',
+				words: ' Fail to send this. ',
+				why: refused,
+				again: null
+			});
+			expect((await dinner()).entries).toHaveLength(4);
+			expect((await status()).undecided).toEqual([
+				{ threadId: 't-dinner', title: 'Dinner on the Saturday?', state: 'not-sent' }
+			]);
+		});
+
+		it('is refused every time', async () => {
+			for (const id of ['n2', 'n3']) {
+				expect(await send(id, 'e1', 'Fail to send this.')).toEqual({ kind: 'failed', why: refused });
+			}
+		});
+
+		it('is replaced by the next reply', async () => {
+			await send('n4', 'e1', 'Fail to send this.');
+			expect(await send('n5', 'e1', 'Better words.')).toEqual({ kind: 'done' });
+			expect(await pendingOf()).toBeNull();
+			expect((await dinner()).entries).toHaveLength(5);
+			expect((await status()).undecided).toEqual([]);
+		});
+
+		it('is dropped by leaving it, which adds nothing', async () => {
+			await send('n6', 'e1', 'Fail to send this.');
+			expect(await leave('n7')).toEqual({ kind: 'done' });
+			expect(await pendingOf()).toBeNull();
+			expect((await dinner()).entries).toHaveLength(4);
+		});
+
+		it('cannot be sent again as it is', async () => {
+			await send('n8', 'e1', 'Fail to send this.');
+			expect(await again('n9')).toEqual({
+				kind: 'failed',
+				why: 'No reply in this thread is waiting to be decided.'
+			});
+		});
+
+		it('is left alone by a reply with blank words', async () => {
+			await send('n10', 'e1', 'Fail to send this.');
+			await send('n11', 'e1', '  ');
+			expect((await pendingOf())?.state).toBe('not-sent');
+		});
+	});
+
+	describe('a reply that is not known', () => {
+		const lose = (id = 'u1', words = 'Lose track of this.') => send(id, 'e1', words, 'one');
+
+		it('is kept on its thread, with who it was going to', async () => {
+			expect(await lose()).toEqual({ kind: 'unknown', why: notKnown });
+			expect(await pendingOf()).toEqual({
+				state: 'unsure',
+				entry: 'e1',
+				to: 'one',
+				words: 'Lose track of this.',
+				names: ['Marta Oliveira'],
+				why: notKnown,
+				again: null,
+				tries: 1
+			});
+			expect((await dinner()).entries).toHaveLength(4);
+			expect((await status()).undecided).toEqual([
+				{ threadId: 't-dinner', title: 'Dinner on the Saturday?', state: 'unsure' }
+			]);
+		});
+
+		it('refuses another reply in the same thread meanwhile', async () => {
+			await lose();
+			expect(await send('u2', 'e1', 'Something else.')).toEqual({
+				kind: 'failed',
+				why: 'A reply in this thread is waiting to be decided.'
+			});
+			expect((await pendingOf())?.words).toBe('Lose track of this.');
+		});
+
+		it('is sent as it was, to the same people, by sending again once', async () => {
+			await lose();
+			expect(await again('u3')).toEqual({ kind: 'done' });
+			expect((await dinner()).entries[4]).toMatchObject({
+				to: ['Marta Oliveira'],
+				body: ['Lose track of this.']
+			});
+			expect(await pendingOf()).toBeNull();
+			expect((await status()).undecided).toEqual([]);
+		});
+
+		it('is on its way again while it is tried again', async () => {
+			await lose('u4', 'Lose track of this twice.');
+			const second = again('u5');
+			expect(await pendingOf()).toMatchObject({ state: 'sending', tries: 2, why: null });
+			await second;
+		});
+
+		it('stays unsure, with what happened, when sending again leaves it not known', async () => {
+			await lose('u6', 'Lose track of this twice.');
+			expect(await again('u7')).toEqual({ kind: 'unknown', why: notKnown });
+			expect(await pendingOf()).toMatchObject({
+				state: 'unsure',
+				tries: 2,
+				why: notKnown,
+				again: { kind: 'unknown', why: notKnown }
+			});
+			expect(await again('u8')).toEqual({ kind: 'done' });
+			expect((await dinner()).entries).toHaveLength(5);
+		});
+
+		it('stays unsure, with its earlier reason, when sending again is refused', async () => {
+			await lose('u9', 'Lose track of this, then fail.');
+			expect(await again('u10')).toEqual({ kind: 'failed', why: refused });
+			expect(await pendingOf()).toMatchObject({
+				state: 'unsure',
+				tries: 2,
+				why: notKnown,
+				again: { kind: 'failed', why: refused }
+			});
+			expect(await again('u11')).toEqual({ kind: 'failed', why: refused });
+			expect((await pendingOf())?.tries).toBe(3);
+			expect((await dinner()).entries).toHaveLength(4);
+		});
+
+		it('is dropped by leaving it, which adds nothing', async () => {
+			await lose();
+			expect(await leave('u12')).toEqual({ kind: 'done' });
+			expect(await pendingOf()).toBeNull();
+			expect((await dinner()).entries).toHaveLength(4);
+			expect((await status()).undecided).toEqual([]);
+		});
+
+		it('counts tries per thread', async () => {
+			await lose('p1');
+			await leave('p2');
+			expect((await lose('p3')).kind).toBe('unknown');
+			expect((await send('p4', 'e4', 'Lose track of this.')).kind).toBe('unknown');
+		});
+	});
+
+	it('answers leaving or sending again where nothing waits', async () => {
+		const none = { kind: 'failed', why: 'No reply in this thread is waiting to be decided.' };
+		expect(await again('x1')).toEqual(none);
+		expect(await leave('x2')).toEqual(none);
+		expect(await again('x3', 'nope')).toEqual({ kind: 'failed', why: 'There is no such thread.' });
+		expect(await leave('x4', 'toString')).toEqual({ kind: 'failed', why: 'There is no such thread.' });
+	});
+
+	it('lists a reply waiting to be decided in each thread, and none on its way', async () => {
+		await send('y1', 'e1', 'Lose track of this.');
+		await send('y2', 'e4', 'Fail to send this.');
+		const slow = send('y3', 'e2', 'Send this slowly.');
+		expect((await status()).undecided).toEqual([
+			{ threadId: 't-dinner', title: 'Dinner on the Saturday?', state: 'unsure' },
+			{ threadId: 't-bill', title: 'Your November bill is ready', state: 'not-sent' }
+		]);
+		await slow;
+	});
+
+	it('forgets pending replies and the clock on reset', async () => {
+		await send('z1', 'e1', 'Lose track of this.');
+		await send('z2', 'e4', 'Hello');
+		reset();
+		expect(await pendingOf()).toBeNull();
+		expect((await status()).undecided).toEqual([]);
+		expect((await mainView({})).now).toBe('2026-11-28T10:00');
+		expect((await dinner()).entries).toHaveLength(4);
+		expect((await mainView({})).rows[0].id).toBe('e1');
+	});
+
+	it('keeps rows and threads consistent after a reply', async () => {
+		await send('e0000000', 'e1', 'Hello');
+		for (const row of (await mainView({})).rows) {
+			if (row.threadId === null) continue;
+			const found = (await thread(row.threadId))!;
+			const newest = found.entries.at(-1)!;
+			expect(found.entries, row.id).toHaveLength(row.inThread);
+			expect(newest.id).toBe(row.id);
+			expect(newest.who).toBe(row.who);
+			expect(newest.arrived).toBe(row.arrived);
+			expect(newest.body[0]).toBe(row.snippet);
+			expect(newest.attachments).toHaveLength(row.attachments);
+		}
+	});
+});
+
 describe('status', () => {
 	it('answers what is behind', async () => {
 		expect(await status()).toEqual({
 			now: '2026-11-28T10:00',
 			newestArrived: '2026-11-28T09:42',
-			unreachableModels: [{ name: 'small-local', waiting: 3 }]
+			unreachableModels: [{ name: 'small-local', waiting: 3 }],
+			undecided: []
 		});
+	});
+
+	it('counts a reply the reader sent as the newest entry', async () => {
+		await act({ id: 'status-reply', kind: 'reply', entry: 'e1', to: 'everyone', words: 'On my way.' });
+		expect((await status()).newestArrived).toBe('2026-11-28T10:01');
 	});
 });
