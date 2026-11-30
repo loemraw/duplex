@@ -5,9 +5,14 @@
 	import type { Card } from '#lib/data/index.ts';
 	import { cardFacts, cardName, patchSays, provenance, settles, sharedSays } from '#lib/card.ts';
 	import type { Settle } from '#lib/card.ts';
-	import EntryRows from '#lib/EntryRows.svelte';
-	import Facts from '#lib/Facts.svelte';
+	import Button from '#lib/design/Button.svelte';
+	import Facts from '#lib/design/Facts.svelte';
+	import Notice from '#lib/design/Notice.svelte';
+	import Rows from '#lib/design/Rows.svelte';
+	import Value from '#lib/design/Value.svelte';
+	import Values from '#lib/design/Values.svelte';
 	import { newId } from '#lib/ids.ts';
+	import { asRows } from '#lib/rows.ts';
 	import { accepts } from '#lib/thread.ts';
 
 	// Everything this view remembers belongs to the one card it shows. The page makes a new
@@ -60,7 +65,7 @@
 
 	{#if card.patch}
 		{@const says = patchSays(card.patch)}
-		<div class="notice decide">
+		<Notice kind="decide">
 			<p><strong>{says.lead}</strong> {says.rest}</p>
 			<div class="scroll">
 				<table>
@@ -80,31 +85,30 @@
 			</div>
 			<div class="actions">
 				{#each settles() as way (way.kind)}
-					<button type="button" aria-disabled={working ? 'true' : undefined} onclick={(event) => press(way, event)}>{way.kind === pressed ? way.doing : way.name}</button>
+					<Button {working} onpress={(event) => press(way, event)}>{way.kind === pressed ? way.doing : way.name}</Button>
 				{/each}
 			</div>
-		</div>
+		</Notice>
 	{/if}
 	<p class="visually-hidden" role="status">{said}</p>
 	{#if failure !== null}
-		<div class="notice problem" role="alert">
+		<Notice kind="problem" announce>
 			<p><strong>Nothing was changed.</strong> {failure}</p>
-		</div>
+		</Notice>
 	{/if}
 
 	<h2>Attributes</h2>
-	<dl class="values">
+	<Values>
 		{#each card.attributes as attribute (attribute.id)}
-			<div>
-				<dt>{attribute.name}</dt>
-				<dd>{#if attribute.value === null}<span class="gap">Not found</span>{:else}{attribute.value}{/if} <span class="note">{#each provenance(attribute, card.now) as part, i (i)}{#if 'href' in part}<a href={part.href}>{part.text}</a>{:else}{part.text}{/if}{/each}</span></dd>
-				<dd class="do"><a href="/cards/{card.id}/attributes/{attribute.id}">Change</a></dd>
-			</div>
+			<Value name={attribute.name} change="/cards/{card.id}/attributes/{attribute.id}">
+				{#if attribute.value === null}<span class="gap">Not found</span>{:else}{attribute.value}{/if}
+				{#snippet note()}{#each provenance(attribute, card.now) as part, i (i)}{#if 'href' in part}<a href={part.href}>{part.text}</a>{:else}{part.text}{/if}{/each}{/snippet}
+			</Value>
 		{/each}
-	</dl>
+	</Values>
 
 	<h2>Entries</h2>
-	<EntryRows rows={card.entries} now={card.now} />
+	<Rows rows={asRows(card.entries, card.now)} />
 
 	{#if card.shared.length > 0}
 		<h2>Cards that share an entry</h2>

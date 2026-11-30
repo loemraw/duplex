@@ -1,5 +1,5 @@
 import type { Attribute, Card, CardRef, Patch, SharedCard } from '#lib/data/index.ts';
-import type { Fact } from '#lib/rows.ts';
+import type { Fact } from '#lib/design/Facts.svelte';
 import { count, dayMonth } from '#lib/words.ts';
 
 /** A piece of a sentence: plain words, or words that are a link. */
