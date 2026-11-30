@@ -3,7 +3,15 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { act } from '#lib/data/index.ts';
 	import type { Organize, Outcome, Thread } from '#lib/data/index.ts';
-	import Facts from '#lib/Facts.svelte';
+	import Button from '#lib/design/Button.svelte';
+	import Choice from '#lib/design/Choice.svelte';
+	import Choices from '#lib/design/Choices.svelte';
+	import EntryInThread from '#lib/design/EntryInThread.svelte';
+	import Facts from '#lib/design/Facts.svelte';
+	import Notice from '#lib/design/Notice.svelte';
+	import Question from '#lib/design/Question.svelte';
+	import Value from '#lib/design/Value.svelte';
+	import Values from '#lib/design/Values.svelte';
 	import { newId } from '#lib/ids.ts';
 	import {
 		againFailed,
@@ -203,24 +211,24 @@
 
 	<div class="actions">
 		{#each offered(thread) as button (button.place)}
-			<button type="button" aria-disabled={working ? 'true' : undefined} onclick={(event) => press(button, event)}>{buttonText(button, pressed)}</button>
+			<Button {working} onpress={(event) => press(button, event)}>{buttonText(button, pressed)}</Button>
 		{/each}
 	</div>
 	<p class="visually-hidden" role="status">{said}</p>
 	{#if failure !== null}
-		<div class="notice problem" role="alert">
+		<Notice kind="problem" announce>
 			<p><strong>Nothing was changed.</strong> {failure}</p>
-		</div>
+		</Notice>
 	{/if}
 
 	{#each laidOut(thread) as { entry, open, snippet } (entry.id)}
 		{@const understood = understanding(entry)}
-		<details class="entry" open={opened[entry.id] ?? open} ontoggle={(event) => (opened[entry.id] = event.currentTarget.open)}>
-			<summary>
-				<span class="who">{entry.who}</span>
-				<span class="snippet">{snippet}</span>
-				<time class="when" datetime={entry.arrived}>{dayAndTime(entry.arrived, thread.now)}</time>
-			</summary>
+		<EntryInThread
+			who={entry.who}
+			{snippet}
+			when={{ datetime: entry.arrived, text: dayAndTime(entry.arrived, thread.now) }}
+			bind:open={() => opened[entry.id] ?? open, (value) => (opened[entry.id] = value)}
+		>
 			<p class="note">To {list(entry.to)}</p>
 			{#if understood.length > 0}
 				<Facts facts={entryFacts(entry)} />
@@ -249,23 +257,17 @@
 			{#if understood.length > 0}
 				<details>
 					<summary>Understanding</summary>
-					<dl class="values">
+					<Values>
 						{#each understood as item, j (j)}
-							<div>
-								{#if item.kind === 'flag'}
-									<dt>{item.name}</dt>
-									<dd>Yes <span class="note">Decided by {item.decidedBy}</span></dd>
-								{:else}
-									<dt>On card</dt>
-									<dd><a href={item.href}>{item.text}</a> <span class="note">Decided by {item.decidedBy}</span></dd>
-								{/if}
-								<dd class="do"><a href="/entries/{entry.id}/understanding">Change</a></dd>
-							</div>
+							<Value name={item.kind === 'flag' ? item.name : 'On card'} change="/entries/{entry.id}/understanding">
+								{#if item.kind === 'flag'}Yes{:else}<a href={item.href}>{item.text}</a>{/if}
+								{#snippet note()}Decided by {item.decidedBy}{/snippet}
+							</Value>
 						{/each}
-					</dl>
+					</Values>
 				</details>
 			{/if}
-		</details>
+		</EntryInThread>
 	{/each}
 
 	{#if thread.reply}
@@ -274,39 +276,36 @@
 		<h2>Reply</h2>
 		<form onsubmit={(event) => event.preventDefault()}>
 			{#if choices.length > 0}
-				<fieldset class="field">
-					<legend>Reply to</legend>
+				<Choices legend="Reply to">
 					{#each choices as choice (choice.value)}
-						<label><input type="radio" name="to" value={choice.value} checked={shownTo === choice.value} aria-disabled={locked ? 'true' : undefined} onclick={(event) => { if (locked) event.preventDefault(); }} onchange={() => (to = choice.value)}> {choice.name}</label>
+						<Choice name="to" value={choice.value} checked={shownTo === choice.value} {locked} onchoose={() => (to = choice.value)}>{choice.name}</Choice>
 					{/each}
-				</fieldset>
+				</Choices>
 			{:else}
 				<p>{replyGoesTo(offer)}</p>
 			{/if}
-			<div class="field">
-				<label for="message">Message</label>
-				{#if problem !== null}
-					<p class="error" id="message-problem">{problem}</p>
-				{/if}
-				<textarea id="message" name="message" value={shownWords} bind:this={message} readonly={locked} aria-invalid={problem !== null ? 'true' : undefined} aria-describedby={problem !== null ? 'message-problem' : undefined} oninput={(event) => { words = event.currentTarget.value; problem = null; }}></textarea>
-			</div>
+			<Question label="Message" error={problem}>
+				{#snippet control(wiring)}
+					<textarea {...wiring} name="message" value={shownWords} bind:this={message} readonly={locked} oninput={(event) => { words = event.currentTarget.value; problem = null; }}></textarea>
+				{/snippet}
+			</Question>
 			{#if rejected !== null && pending === null}
-				<div class="notice problem" role="alert">
+				<Notice kind="problem" announce>
 					<p><strong>Your reply was not sent.</strong> {rejected}</p>
-				</div>
+				</Notice>
 			{/if}
 			{#if pending?.state === 'not-sent'}
 				{#key notSentCount}
-					<div class="notice problem" role="alert">
+					<Notice kind="problem" announce>
 						<p><strong>Your reply was not sent.</strong> {pending.why}</p>
 						<div class="actions">
-							<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
+							<Button {working} onpress={leaveIt}>Leave it</Button>
 						</div>
-					</div>
+					</Notice>
 				{/key}
 			{/if}
 			{#if pending?.state === 'unsure'}
-				<div class="notice decide" role="alert">
+				<Notice kind="decide" announce>
 					<p><strong>Your reply may or may not have been sent.</strong> {maybeSent(pending.why ?? '', pending.names)}</p>
 					{#if pending.again}
 						{#key pending.tries}
@@ -314,13 +313,13 @@
 						{/key}
 					{/if}
 					<div class="actions">
-						<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={sendAgain}>{sendText('again', local)}</button>
-						<button type="button" aria-disabled={working ? 'true' : undefined} onclick={leaveIt}>Leave it</button>
+						<Button outward {working} onpress={sendAgain}>{sendText('again', local)}</Button>
+						<Button {working} onpress={leaveIt}>Leave it</Button>
 					</div>
-				</div>
+				</Notice>
 			{:else}
 				<div class="actions">
-					<button type="button" class="outward" aria-disabled={working ? 'true' : undefined} onclick={send}>{pending?.state === 'sending' ? sendingText(pending.tries) : sendText('send', local)}</button>
+					<Button outward {working} onpress={send}>{pending?.state === 'sending' ? sendingText(pending.tries) : sendText('send', local)}</Button>
 				</div>
 			{/if}
 			<p class="note">{sentThrough(offer)}</p>
