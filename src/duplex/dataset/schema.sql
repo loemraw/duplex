@@ -58,3 +58,15 @@ CREATE TRIGGER entry_never_changed BEFORE UPDATE ON entry
 BEGIN
     SELECT RAISE(ABORT, 'entry: an entry is never changed or removed');
 END;
+
+CREATE TABLE mail (
+    -- The fields of one mail message, as its connector read them from its original form.
+    entry INTEGER NOT NULL,  -- The entry that the message is.
+    version INTEGER NOT NULL,  -- The version of the mail entry type they were read under.
+    message_id TEXT,  -- The id its sender's system gave it, without the angle brackets around it.
+    sent TEXT,  -- When it says it was sent, in UTC, as 2026-11-28T19:21:03.000Z.
+    subject TEXT,  -- Its subject.
+    since INTEGER NOT NULL REFERENCES patch (id),  -- The patch that wrote them.
+    until INTEGER REFERENCES patch (id),  -- The patch that replaced the row. Empty while current.
+    PRIMARY KEY (entry, since)
+) STRICT;
