@@ -1,6 +1,6 @@
 import type { Organize, Thread, ThreadEntry } from '#lib/data/index.ts';
-import type { Fact } from '#lib/rows.ts';
 import { cardName } from '#lib/card.ts';
+import type { Fact } from '#lib/design/Facts.svelte';
 import { repeated } from '#lib/presses.ts';
 import { capitalised } from '#lib/words.ts';
 

@@ -1,6 +1,8 @@
 import type { EntryRow } from '#lib/data/index.ts';
 import { cardName } from '#lib/card.ts';
-import { count, day } from '#lib/words.ts';
+import type { Fact } from '#lib/design/Facts.svelte';
+import type { Row } from '#lib/design/Rows.svelte';
+import { count, day, shortDate, time } from '#lib/words.ts';
 
 /** Rows that arrived on the same day, under the name of that day. */
 export interface DayGroup {
@@ -19,12 +21,6 @@ export function groupByDay(rows: EntryRow[], now: string): DayGroup[] {
 	}
 	return groups;
 }
-
-/** One item in a row's line of facts. */
-export type Fact =
-	| { kind: 'text'; text: string }
-	| { kind: 'flag'; name: string }
-	| { kind: 'link'; text: string; href: string };
 
 /** A row's line of facts, in the order the interface writes them. */
 export function facts(row: EntryRow): Fact[] {
@@ -45,4 +41,24 @@ export function facts(row: EntryRow): Fact[] {
 /** Where a row's title leads: its thread, or the entry itself when it stands alone. */
 export function opens(row: EntryRow): string {
 	return row.threadId ? `/threads/${row.threadId}` : `/entries/${row.id}`;
+}
+
+/**
+ * The rows as the design language draws them. A row says the time it arrived, as rows under
+ * the name of a day do. Given now, it says the date when that is not the day of now.
+ */
+export function asRows(rows: EntryRow[], now?: string): Row[] {
+	return rows.map((row) => ({
+		id: row.id,
+		who: row.who,
+		title: row.title,
+		href: opens(row),
+		snippet: row.snippet,
+		when: {
+			datetime: row.arrived,
+			text: now === undefined ? time(row.arrived) : shortDate(row.arrived, now)
+		},
+		unread: row.unread,
+		facts: facts(row)
+	}));
 }
