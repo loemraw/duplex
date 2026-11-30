@@ -65,6 +65,17 @@ test('says when the newest entry arrived', async ({ page }) => {
 	);
 });
 
+test('follows a link only with the first click of a double click', async ({ page }) => {
+	await page.goto('/');
+	const title = page.locator('.rows > li').first().locator('.what a');
+	await title.dispatchEvent('click', { detail: 2 });
+	// A fixed wait, to show that nothing follows the second click.
+	await page.waitForTimeout(500);
+	await expect(page).toHaveURL(/\/$/);
+	await title.click();
+	await expect(page).toHaveURL(/\/threads\//);
+});
+
 test('marks the place the reader is in among the main links', async ({ page }) => {
 	const main = page.getByRole('navigation', { name: 'Main' });
 	const current = main.locator('a[aria-current]');

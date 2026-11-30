@@ -90,6 +90,21 @@ export function arrivedWhen(at: string, now: string): string {
 	return `on ${name} at ${time(at)}`;
 }
 
+/** 20 November, with the year when it is not the year of now: 20 November 2025. */
+export function dayMonth(at: string, now: string): string {
+	const d = parts(at);
+	const written = `${d.day} ${months[d.month - 1]}`;
+	return d.year === parts(now).year ? written : `${written} ${d.year}`;
+}
+
+/** The time when it is on the day of now; otherwise 26 Nov, with the year when it is not this year. */
+export function shortDate(at: string, now: string): string {
+	if (calendarDay(at).getTime() === calendarDay(now).getTime()) return time(at);
+	const d = parts(at);
+	const written = `${d.day} ${months[d.month - 1].slice(0, 3)}`;
+	return d.year === parts(now).year ? written : `${written} ${d.year}`;
+}
+
 /** How many entries wait on a model that cannot be reached. */
 export function waitingEntries(n: number): string {
 	return `${count(n, 'entry', 'entries')} ${n === 1 ? 'is' : 'are'} waiting to be understood, and will be when it returns.`;

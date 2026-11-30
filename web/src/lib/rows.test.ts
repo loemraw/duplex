@@ -109,6 +109,25 @@ describe('asRows', () => {
 		const rows = [row('c', '2026-11-28T09:00'), row('a', '2026-11-28T08:00'), row('b', '2026-11-27T08:00')];
 		expect(asRows(rows).map((r) => r.id)).toEqual(['c', 'a', 'b']);
 	});
+
+	it('says the time without now, and the date of another day with it', () => {
+		const rows = [
+			row('a', '2026-11-28T09:42'),
+			row('b', '2026-11-26T16:31'),
+			row('c', '2025-11-26T16:31')
+		];
+		expect(asRows(rows).map((r) => r.when.text)).toEqual(['9:42am', '4:31pm', '4:31pm']);
+		expect(asRows(rows, '2026-11-28T10:00').map((r) => r.when.text)).toEqual([
+			'9:42am',
+			'26 Nov',
+			'26 Nov 2025'
+		]);
+		expect(asRows(rows, '2026-11-28T10:00').map((r) => r.when.datetime)).toEqual([
+			'2026-11-28T09:42',
+			'2026-11-26T16:31',
+			'2025-11-26T16:31'
+		]);
+	});
 });
 
 const now = '2026-11-28T10:00';

@@ -5,7 +5,9 @@ import {
 	count,
 	day,
 	dayAndTime,
+	dayMonth,
 	list,
+	shortDate,
 	shortDay,
 	time,
 	waitingEntries
@@ -121,6 +123,37 @@ describe('day', () => {
 
 	it('finds yesterday across a year boundary', () => {
 		expect(day('2025-12-31T23:10', '2026-01-01T08:00')).toBe('Yesterday');
+	});
+});
+
+describe('dayMonth', () => {
+	const now = '2026-11-28T10:00';
+
+	it('writes the day and the month', () => {
+		expect(dayMonth('2026-11-20T18:05', now)).toBe('20 November');
+		expect(dayMonth('2026-11-28T09:42', now)).toBe('28 November');
+		expect(dayMonth('2026-01-05T09:42', now)).toBe('5 January');
+	});
+
+	it('adds the year when it differs from the year of now', () => {
+		expect(dayMonth('2025-11-20T18:05', now)).toBe('20 November 2025');
+	});
+});
+
+describe('shortDate', () => {
+	const now = '2026-11-28T10:00';
+
+	it('gives the time for today', () => {
+		expect(shortDate('2026-11-28T09:42', now)).toBe('9:42am');
+	});
+
+	it('gives the day and a short month for another day this year', () => {
+		expect(shortDate('2026-11-26T16:31', now)).toBe('26 Nov');
+		expect(shortDate('2026-11-27T23:59', now)).toBe('27 Nov');
+	});
+
+	it('adds the year when it differs from the year of now', () => {
+		expect(shortDate('2025-11-26T16:31', now)).toBe('26 Nov 2025');
 	});
 });
 
