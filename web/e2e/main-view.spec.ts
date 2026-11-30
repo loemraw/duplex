@@ -65,6 +65,22 @@ test('says when the newest entry arrived', async ({ page }) => {
 	);
 });
 
+test('marks the place the reader is in among the main links', async ({ page }) => {
+	const main = page.getByRole('navigation', { name: 'Main' });
+	const current = main.locator('a[aria-current]');
+
+	await page.goto('/');
+	await expect(main).toHaveClass('site-nav');
+	await expect(current).toHaveCount(1);
+	await expect(current).toHaveText('Entries');
+	await expect(current).toHaveAttribute('aria-current', 'page');
+
+	await page.goto('/cards');
+	await expect(current).toHaveCount(1);
+	await expect(current).toHaveText('Cards');
+	await expect(current).toHaveAttribute('aria-current', 'page');
+});
+
 test('says so when an address has no view', async ({ page }) => {
 	const main = page.getByRole('navigation', { name: 'Main' });
 	const keepsLinks = async () => {
