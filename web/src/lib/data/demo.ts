@@ -1,10 +1,13 @@
 import type {
+	Action,
 	Attachment,
 	CardRef,
 	EntryRow,
 	Flag,
 	FlagRef,
 	MainView,
+	Organize,
+	Outcome,
 	Show,
 	Status,
 	Thread,
@@ -66,6 +69,7 @@ function row(
 		unread: false,
 		starred: false,
 		archived: false,
+		muted: false,
 		inThread: 1,
 		attachments: 0,
 		...notes,
@@ -243,23 +247,39 @@ const rows: EntryRow[] = [
 /** The one flag that marks something waiting on the user. */
 const waitingFlag = 'needs-a-reply';
 
-function flags(): Flag[] {
+function flags(current: EntryRow[]): Flag[] {
 	return Object.values(flagRefs).map((f) => ({
 		...f,
 		waiting:
 			f.id === waitingFlag
-				? rows.filter((r) => !r.archived && r.flags.some((x) => x.id === f.id)).length
+				? current.filter((r) => !r.archived && r.flags.some((x) => x.id === f.id)).length
 				: null
 	}));
 }
 
+/** The rows as they stand now: their states come from the entries they stand for. */
+function currentRows(): EntryRow[] {
+	return rows.map((r) => {
+		const ids = r.threadId === null ? [r.id] : threadOf(r.threadId).entries.map((e) => e.id);
+		const own = ids.map((id) => stateOf(id));
+		return {
+			...r,
+			unread: own.some((s) => s.unread),
+			starred: own.some((s) => s.starred),
+			archived: own.every((s) => s.archived),
+			muted: own.every((s) => s.muted)
+		};
+	});
+}
+
 export async function mainView(show: Show): Promise<MainView> {
 	const { flag } = show;
-	const shown = rows
+	const current = currentRows();
+	const shown = current
 		.filter((r) => r.archived === (show.archived === true))
 		.filter((r) => flag === undefined || r.flags.some((f) => f.id === flag))
 		.sort((a, b) => (a.arrived < b.arrived ? 1 : a.arrived > b.arrived ? -1 : 0));
-	return { now: NOW, flags: flags(), rows: shown };
+	return { now: NOW, flags: flags(current), rows: shown };
 }
 
 const DECIDER = 'small-local';
@@ -287,6 +307,9 @@ function entry(
 		quoted: more.quoted ?? [],
 		attachments: more.attachments ?? [],
 		unread: more.unread ?? false,
+		starred: false,
+		archived: false,
+		muted: false,
 		flags: (more.flags ?? []).map((f) => ({ ...flagRefs[f], decidedBy: DECIDER })),
 		cards: (more.cards ?? []).map((c) => ({ ...cards[c], decidedBy: DECIDER }))
 	};
@@ -408,6 +431,9 @@ function fromRow(r: EntryRow & { threadId: string }): Thread {
 				quoted: [],
 				attachments: attachmentsOf[r.id] ?? [],
 				unread: r.unread,
+				starred: r.starred,
+				archived: r.archived,
+				muted: false,
 				flags: r.flags.map((f) => ({ ...f, decidedBy: DECIDER })),
 				cards: r.cards.map((c) => ({ ...c, decidedBy: DECIDER }))
 			}
@@ -415,10 +441,92 @@ function fromRow(r: EntryRow & { threadId: string }): Thread {
 	};
 }
 
+/** Every thread as the invented data defines it, by id. Looked up with get, never by key. */
+const baseThreads = new Map<string, Thread>(Object.entries(writtenThreads));
+for (const r of rows) {
+	if (r.threadId !== null && !baseThreads.has(r.threadId)) {
+		baseThreads.set(r.threadId, fromRow({ ...r, threadId: r.threadId }));
+	}
+}
+
+function threadOf(id: string): Thread {
+	const found = baseThreads.get(id);
+	if (!found) throw new Error(`No thread ${id}`);
+	return found;
+}
+
+/** The four states duplex keeps for an entry. */
+interface State {
+	unread: boolean;
+	starred: boolean;
+	archived: boolean;
+	muted: boolean;
+}
+
+/** The changeable place the states live in, by entry id. */
+const states = new Map<string, State>();
+/** The ids of the actions already applied. */
+const applied = new Set<string>();
+
+function stateOf(id: string): State {
+	const found = states.get(id);
+	if (!found) throw new Error(`No entry ${id}`);
+	return found;
+}
+
+/** Puts every state back as the invented data defines it, and forgets the applied ids. */
+export function reset(): void {
+	states.clear();
+	applied.clear();
+	for (const t of baseThreads.values()) {
+		for (const e of t.entries) {
+			states.set(e.id, {
+				unread: e.unread,
+				starred: e.starred,
+				archived: e.archived,
+				muted: e.muted
+			});
+		}
+	}
+	for (const r of rows) {
+		if (r.threadId === null) {
+			states.set(r.id, {
+				unread: r.unread,
+				starred: r.starred,
+				archived: r.archived,
+				muted: r.muted
+			});
+		}
+	}
+}
+reset();
+
 export async function thread(id: string): Promise<Thread | null> {
-	if (Object.hasOwn(writtenThreads, id)) return writtenThreads[id];
-	const found = rows.find((r) => r.threadId === id);
-	return found ? fromRow({ ...found, threadId: id }) : null;
+	const found = baseThreads.get(id);
+	if (!found) return null;
+	return { ...found, entries: found.entries.map((e) => ({ ...e, ...stateOf(e.id) })) };
+}
+
+const changes: Record<Organize, Partial<State>> = {
+	archive: { archived: true },
+	unarchive: { archived: false },
+	star: { starred: true },
+	unstar: { starred: false },
+	mute: { muted: true },
+	unmute: { muted: false },
+	'mark-read': { unread: false },
+	'mark-unread': { unread: true }
+};
+
+export async function act(action: Action): Promise<Outcome> {
+	if (applied.has(action.id)) return { kind: 'done' };
+	if (!action.entries.every((id) => states.has(id))) {
+		return { kind: 'failed', why: 'There is no such entry.' };
+	}
+	const change = changes[action.kind];
+	for (const id of action.entries) Object.assign(stateOf(id), change);
+	applied.add(action.id);
+	return { kind: 'done' };
 }
 
 export async function status(): Promise<Status> {

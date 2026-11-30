@@ -43,6 +43,27 @@ describe('facts', () => {
 	});
 });
 
+describe('facts and muting', () => {
+	it('puts Muted after Starred and before the cards', () => {
+		const made: EntryRow = {
+			...row('x', '2026-11-28T09:00'),
+			starred: true,
+			muted: true,
+			cards: [{ id: 'trip', type: 'Trip', title: 'Lisbon' }]
+		};
+		expect(facts(made).map((f) => (f.kind === 'flag' ? f.name : f.text))).toEqual([
+			'Mail',
+			'Starred',
+			'Muted',
+			'Trip: Lisbon'
+		]);
+	});
+
+	it('leaves Muted out when not muted', () => {
+		expect(facts(row('x', '2026-11-28T09:00'))).toEqual([{ kind: 'text', text: 'Mail' }]);
+	});
+});
+
 describe('opens', () => {
 	it('leads to the thread, or to the entry that stands alone', () => {
 		expect(opens({ ...row('e1', '2026-11-28T09:00'), threadId: 't-dinner' })).toBe('/threads/t-dinner');
@@ -104,6 +125,7 @@ function row(id: string, arrived: string): EntryRow {
 		unread: false,
 		starred: false,
 		archived: false,
+		muted: false,
 		inThread: 1,
 		attachments: 0,
 		flags: [],
