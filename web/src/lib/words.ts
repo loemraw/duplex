@@ -58,6 +58,30 @@ export function count(n: number, one: string, many: string): string {
 	return `${n} ${n === 1 ? one : many}`;
 }
 
+/** Names as a sentence lists them: A, B and C. */
+export function list(names: string[]): string {
+	if (names.length < 2) return names.join('');
+	return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Today, Yesterday, or Tue 24 Nov, with the year when it is not the year of now. */
+export function shortDay(at: string, now: string): string {
+	const name = day(at, now);
+	if (name === 'Today' || name === 'Yesterday') return name;
+	const [weekday, date, month, year] = name.split(' ');
+	return [weekday.slice(0, 3), date, month.slice(0, 3), year].filter(Boolean).join(' ');
+}
+
+/** shortDay, a comma and the time: Tue 24 Nov, 7:12pm. */
+export function dayAndTime(at: string, now: string): string {
+	return `${shortDay(at, now)}, ${time(at)}`;
+}
+
+/** The first letter in capitals. */
+export function capitalised(text: string): string {
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** When something arrived, as a sentence says it. */
 export function arrivedWhen(at: string, now: string): string {
 	const name = day(at, now);

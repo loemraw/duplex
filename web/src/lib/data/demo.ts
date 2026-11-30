@@ -1,4 +1,15 @@
-import type { CardRef, EntryRow, Flag, FlagRef, MainView, Show, Status } from './types.ts';
+import type {
+	Attachment,
+	CardRef,
+	EntryRow,
+	Flag,
+	FlagRef,
+	MainView,
+	Show,
+	Status,
+	Thread,
+	ThreadEntry
+} from './types.ts';
 
 const NOW = '2026-11-28T10:00';
 
@@ -74,7 +85,7 @@ const rows: EntryRow[] = [
 		'2026-11-28T09:42',
 		['from-a-person', 'needs-a-reply'],
 		['trip'],
-		{ unread: true, inThread: 4 }
+		{ unread: true, inThread: 4, attachments: 1 }
 	),
 	row(
 		'e2',
@@ -168,7 +179,7 @@ const rows: EntryRow[] = [
 		'2026-11-26T20:44',
 		['from-a-person'],
 		['trip'],
-		{ inThread: 7 }
+		{ inThread: 3 }
 	),
 	row(
 		'e10',
@@ -249,6 +260,165 @@ export async function mainView(show: Show): Promise<MainView> {
 		.filter((r) => flag === undefined || r.flags.some((f) => f.id === flag))
 		.sort((a, b) => (a.arrived < b.arrived ? 1 : a.arrived > b.arrived ? -1 : 0));
 	return { now: NOW, flags: flags(), rows: shown };
+}
+
+const DECIDER = 'small-local';
+
+function entry(
+	id: string,
+	who: string,
+	arrived: string,
+	to: string[],
+	body: string[],
+	more: {
+		quoted?: string[];
+		attachments?: Attachment[];
+		unread?: boolean;
+		flags?: FlagId[];
+		cards?: CardId[];
+	} = {}
+): ThreadEntry {
+	return {
+		id,
+		who,
+		arrived,
+		to,
+		body,
+		quoted: more.quoted ?? [],
+		attachments: more.attachments ?? [],
+		unread: more.unread ?? false,
+		flags: (more.flags ?? []).map((f) => ({ ...flagRefs[f], decidedBy: DECIDER })),
+		cards: (more.cards ?? []).map((c) => ({ ...cards[c], decidedBy: DECIDER }))
+	};
+}
+
+const dinnerFirst = [
+	'Has anyone thought about dinner on the Saturday? There is a place in Alfama I have wanted to try for years, and it takes bookings for groups.',
+	'It fills up, so I would rather book this week than hope for the best.'
+];
+const dinnerCount = ['Count me in too. Eight o\'clock works for me.'];
+
+const writtenThreads: Record<string, Thread> = {
+	't-dinner': {
+		id: 't-dinner',
+		now: NOW,
+		title: 'Dinner on the Saturday?',
+		entryType: 'Mail',
+		entries: [
+			entry(
+				'e1-1',
+				'Marta Oliveira',
+				'2026-11-24T19:12',
+				['Tomás Ribeiro', 'Inês Carvalho', 'you'],
+				dinnerFirst,
+				{ flags: ['from-a-person'] }
+			),
+			entry(
+				'e1-2',
+				'Tomás Ribeiro',
+				'2026-11-25T08:03',
+				['Marta Oliveira', 'Inês Carvalho', 'you'],
+				['I am in. My sister might join us for the weekend. I will know by Friday.'],
+				{ quoted: [dinnerFirst[0]], flags: ['from-a-person'] }
+			),
+			entry(
+				'e1-3',
+				'You',
+				'2026-11-25T12:40',
+				['Marta Oliveira', 'Tomás Ribeiro', 'Inês Carvalho'],
+				dinnerCount
+			),
+			entry(
+				'e1',
+				'Marta Oliveira',
+				'2026-11-28T09:42',
+				['Tomás Ribeiro', 'Inês Carvalho', 'you'],
+				[
+					'I can book the table for eight if everyone is in by tonight. Tomás, are you still bringing your sister?',
+					'The menu is attached, so we can tell them about allergies in advance.'
+				],
+				{
+					quoted: dinnerCount,
+					attachments: [{ id: 'a-menu', name: 'dinner-menu.pdf', kind: 'PDF', size: '240 KB' }],
+					unread: true,
+					flags: ['from-a-person', 'needs-a-reply'],
+					cards: ['trip']
+				}
+			)
+		]
+	},
+	't-packing': {
+		id: 't-packing',
+		now: NOW,
+		title: 'Lisbon, who is bringing what',
+		entryType: 'Mail',
+		entries: [
+			entry(
+				'e9-1',
+				'You',
+				'2026-11-25T19:02',
+				['Marta Oliveira', 'Tomás Ribeiro', 'Inês Carvalho'],
+				['Shall we split who brings what for Lisbon? I can take the travel kettle.']
+			),
+			entry(
+				'e9-2',
+				'Marta Oliveira',
+				'2026-11-26T08:30',
+				['Tomás Ribeiro', 'Inês Carvalho', 'you'],
+				['Good idea. I will bring the first aid kit and a spare phone charger.'],
+				{ flags: ['from-a-person'] }
+			),
+			entry(
+				'e9',
+				'Inês Carvalho',
+				'2026-11-26T20:44',
+				['Marta Oliveira', 'Tomás Ribeiro', 'you'],
+				[
+					'I have the adapter and the guidebook. Someone else needs to remember the umbrella this time.'
+				],
+				{ flags: ['from-a-person'], cards: ['trip'] }
+			)
+		]
+	}
+};
+
+const attachmentsOf: Record<string, Attachment[]> = {
+	e4: [{ id: 'a-bill', name: 'bill-november.pdf', kind: 'PDF', size: '96 KB' }],
+	e12: [{ id: 'a-booking', name: 'booking-QK7R2M.pdf', kind: 'PDF', size: '118 KB' }],
+	e5: Array.from({ length: 12 }, (_, i) => {
+		const n = String(i + 1).padStart(2, '0');
+		return { id: `a-ridge-${n}`, name: `ridge-${n}.jpg`, kind: 'JPEG', size: '2.4 MB' };
+	})
+};
+
+/** A thread of one entry, built from the row that stands for it. */
+function fromRow(r: EntryRow & { threadId: string }): Thread {
+	return {
+		id: r.threadId,
+		now: NOW,
+		title: r.title,
+		entryType: r.entryType,
+		entries: [
+			{
+				id: r.id,
+				who: r.who,
+				arrived: r.arrived,
+				to: ['you'],
+				body: [r.snippet],
+				quoted: [],
+				attachments: attachmentsOf[r.id] ?? [],
+				unread: r.unread,
+				flags: r.flags.map((f) => ({ ...f, decidedBy: DECIDER })),
+				cards: r.cards.map((c) => ({ ...c, decidedBy: DECIDER }))
+			}
+		]
+	};
+}
+
+export async function thread(id: string): Promise<Thread | null> {
+	if (Object.hasOwn(writtenThreads, id)) return writtenThreads[id];
+	const found = rows.find((r) => r.threadId === id);
+	return found ? fromRow({ ...found, threadId: id }) : null;
 }
 
 export async function status(): Promise<Status> {

@@ -1,4 +1,5 @@
 import type { Flag } from '#lib/data/index.ts';
+import { capitalised } from '#lib/words.ts';
 
 /** One choice of what the main view shows. */
 export interface Choice {
@@ -21,8 +22,7 @@ export function choices(flags: Flag[], flag: string | null, archived: boolean): 
 		{ name: 'All', href: '/', current: !archived && !known },
 		...flags.map((f) => ({
 			name:
-				f.name.charAt(0).toUpperCase() +
-				f.name.slice(1) +
+				capitalised(f.name) +
 				(f.waiting !== null && f.waiting > 0 ? ` (${f.waiting})` : ''),
 			href: `/?flag=${f.id}`,
 			current: known && f.id === flag

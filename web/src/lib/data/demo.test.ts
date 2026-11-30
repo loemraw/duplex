@@ -1,5 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import { mainView, status } from './demo.ts';
+import { mainView, status, thread } from './demo.ts';
+
+describe('thread', () => {
+	it('answers t-dinner with its four entries, oldest first', async () => {
+		const found = await thread('t-dinner');
+		expect(found?.entries.map((e) => e.id)).toEqual(['e1-1', 'e1-2', 'e1-3', 'e1']);
+		const last = found?.entries[3];
+		expect(last?.quoted).toEqual(found?.entries[2].body);
+		expect(last?.attachments).toHaveLength(1);
+	});
+
+	it('answers null for an id that is no thread', async () => {
+		expect(await thread('nope')).toBeNull();
+	});
+
+	it('answers null for the names every object inherits', async () => {
+		for (const id of ['toString', 'constructor', '__proto__', 'hasOwnProperty', 'valueOf']) {
+			expect(await thread(id), id).toBeNull();
+		}
+	});
+
+	it('shows no rows for a flag named like an inherited property', async () => {
+		expect((await mainView({ flag: 'toString' })).rows).toEqual([]);
+		expect((await mainView({ flag: '__proto__' })).rows).toEqual([]);
+	});
+
+	it('agrees with the main view for every row that has a thread', async () => {
+		const shown = [...(await mainView({})).rows, ...(await mainView({ archived: true })).rows];
+		let checked = 0;
+		for (const row of shown) {
+			if (row.threadId === null) continue;
+			const found = await thread(row.threadId);
+			expect(found, row.id).not.toBeNull();
+			expect(found?.entries, row.id).toHaveLength(row.inThread);
+			const newest = found?.entries.at(-1);
+			expect(newest?.id).toBe(row.id);
+			expect(newest?.who).toBe(row.who);
+			expect(newest?.arrived).toBe(row.arrived);
+			expect(newest?.unread).toBe(row.unread);
+			expect(newest?.flags.map((f) => f.id)).toEqual(row.flags.map((f) => f.id));
+			expect(newest?.cards.map((c) => c.id)).toEqual(row.cards.map((c) => c.id));
+			expect(newest?.attachments).toHaveLength(row.attachments);
+			checked++;
+		}
+		expect(checked).toBe(12);
+	});
+});
 
 const ids = (view: Awaited<ReturnType<typeof mainView>>) => view.rows.map((r) => r.id);
 
