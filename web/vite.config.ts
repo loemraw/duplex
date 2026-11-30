@@ -3,7 +3,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -18,10 +18,12 @@ export default defineConfig({
 		})
 	],
 
-	// One fixed address, the one `make design` also uses, so a second server fails loudly
-	// beside one that is already running.
+	// One fixed address, so a second server fails loudly beside one that is already running.
 	server: { host: '127.0.0.1', port: 5174, strictPort: true },
 
 	// Tests run in a time zone behind UTC, so code that reads a date as UTC fails them.
-	test: { include: ['src/**/*.test.ts'], env: { TZ: 'America/Los_Angeles' } }
-});
+	test: { include: ['src/**/*.test.ts'], env: { TZ: 'America/Los_Angeles' } },
+
+	// Tests draw components with the browser's build of Svelte.
+	...(mode === 'test' ? { resolve: { conditions: ['browser'] } } : {})
+}));
