@@ -67,9 +67,9 @@ Every table other than `patch` keeps its history in the same way.
 ## Mail
 
 - The original form of a mail entry is the whole message, headers and body.
-- The fields read from it are one row in `mail`.
+- The fields its connector read from it are one row in `mail`.
   - The row says which version of the mail entry type they were read under.
-  - A field is empty when the message does not state it, or states it in a way duplex cannot
+  - A field is empty when the message does not state it, or states it in a way that cannot be
     read.
 - `sent` is the time the message itself states.
   - It is read from a date that gives its zone as hours and minutes from UTC, or names UTC.

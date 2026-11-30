@@ -1,5 +1,7 @@
-"""Mail: the entry type of a mail message, and the fields read from its original form.
+"""Mail: the entry type of a mail message.
 
+A connector reads a message's fields and reports them with the message. `read` reads them from
+a message in the standard format, for every connector whose source holds mail in it.
 DATASET.md says how the fields are laid out.
 """
 
@@ -10,9 +12,10 @@ from datetime import datetime, timedelta, timezone
 from email import policy
 from email.message import EmailMessage
 from email.parser import BytesParser
+from typing import TypedDict
 
 from duplex import entries
-from duplex.dataset import Dataset, Patch, Value, timestamp
+from duplex.dataset import Dataset, Patch, timestamp
 
 VERSION = 1
 """The newest version of the mail entry type."""
@@ -34,13 +37,28 @@ _UTC_NAMES = frozenset({"UT", "UTC", "GMT", "Z"})
 """The names by which a date can state that its zone is UTC."""
 
 
+class Fields(TypedDict):
+    """The fields of a mail message. One that the message does not state is None."""
+
+    message_id: str | None
+    sent: str | None
+    subject: str | None
+
+
 def take_in(
-    dataset: Dataset, patch: Patch, *, source: str, account: str, known_as: str, original: str
+    dataset: Dataset,
+    patch: Patch,
+    *,
+    source: str,
+    account: str,
+    known_as: str,
+    original: str,
+    fields: Fields,
 ) -> int:
     """Takes in one mail message that a source reports, and returns its entry's number.
 
-    `original` names the kept file that holds the whole message. The message's fields are read
-    from it, unless they were read before.
+    `original` names the kept file that holds the whole message, and `fields` is what the
+    connector read from it. An entry that has fields already keeps them.
     """
     entry = entries.take_in(
         dataset,
@@ -52,13 +70,12 @@ def take_in(
         original=original,
     )
     if not patch.rows("mail", entry=entry):
-        fields = read(dataset.files.path(original).read_bytes())
         patch.put("mail", entry=entry, version=VERSION, **fields)
     return entry
 
 
-def read(original: bytes) -> dict[str, Value]:
-    """Reads the fields of a mail message from its original form.
+def read(original: bytes) -> Fields:
+    """Reads the fields of a mail message from its original form in the standard format, RFC 5322.
 
     A field that the message does not state, or states in a way that cannot be read, is None.
     """
@@ -68,10 +85,14 @@ def read(original: bytes) -> dict[str, Value]:
     if len(headers) <= _LARGEST:
         with suppress(Exception):
             message = BytesParser(policy=policy.default).parsebytes(headers, headersonly=True)
-    return {field: _attempt(reader, message) for field, reader in _READERS.items()}
+    return {
+        "message_id": _attempt(_message_id, message),
+        "sent": _attempt(_sent, message),
+        "subject": _attempt(_subject, message),
+    }
 
 
-def _attempt(reader: Callable[[EmailMessage], Value], message: EmailMessage) -> Value:
+def _attempt(reader: Callable[[EmailMessage], str | None], message: EmailMessage) -> str | None:
     """Reads one field, or None when reading fails on what the message states."""
     try:
         return reader(message)
@@ -144,10 +165,3 @@ def _offset(zone: str) -> timedelta | None:
             return None
         return timedelta(hours=hours, minutes=minutes) * (-1 if zone[0] == "-" else 1)
     return timedelta(0) if zone.upper() in _UTC_NAMES else None
-
-
-_READERS: dict[str, Callable[[EmailMessage], Value]] = {
-    "message_id": _message_id,
-    "sent": _sent,
-    "subject": _subject,
-}

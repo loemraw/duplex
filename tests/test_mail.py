@@ -33,7 +33,7 @@ def dataset(tmp_path: Path) -> Iterator[Dataset]:
 
 
 def take(dataset: Dataset, content: bytes = MESSAGE) -> int:
-    """Keeps a message and takes it in, in a patch of its own."""
+    """Keeps a message, reads its fields and takes it in, in a patch of its own."""
     original = dataset.files.keep(content)
     with dataset.patch(By.connector("demo")) as patch:
         return mail.take_in(
@@ -43,6 +43,7 @@ def take(dataset: Dataset, content: bytes = MESSAGE) -> int:
             account="ada@example.com",
             known_as="m1",
             original=original,
+            fields=mail.read(content),
         )
 
 
@@ -244,7 +245,23 @@ def test_a_message_is_taken_in_as_an_entry_with_its_fields(dataset: Dataset) -> 
     assert dataset.snapshot().patch == 1
 
 
-def test_a_message_reported_again_is_read_once(dataset: Dataset) -> None:
+def test_the_fields_written_are_the_ones_reported(dataset: Dataset) -> None:
+    original = dataset.files.keep(MESSAGE)
+    with dataset.patch(By.connector("demo")) as patch:
+        mail.take_in(
+            dataset,
+            patch,
+            source="demo",
+            account="ada@example.com",
+            known_as="m1",
+            original=original,
+            fields={"message_id": None, "sent": None, "subject": "As reported"},
+        )
+    (row,) = dataset.snapshot().rows("mail")
+    assert (row["message_id"], row["sent"], row["subject"]) == (None, None, "As reported")
+
+
+def test_a_message_reported_again_is_taken_in_once(dataset: Dataset) -> None:
     assert take(dataset) == 1
     assert take(dataset) == 1
     assert len(dataset.snapshot().rows("mail")) == 1
@@ -258,7 +275,7 @@ def test_a_message_that_cannot_be_read_is_still_taken_in(dataset: Dataset) -> No
     assert dict(row) == {"entry": 1, "version": 1, **NOTHING, "since": 1, "until": None}
 
 
-def test_fields_are_read_for_an_entry_taken_in_without_them(dataset: Dataset) -> None:
+def test_fields_are_written_for_an_entry_taken_in_without_them(dataset: Dataset) -> None:
     original = dataset.files.keep(MESSAGE)
     with dataset.patch(By.connector("demo")) as patch:
         entries.take_in(
@@ -278,7 +295,7 @@ def test_fields_are_read_for_an_entry_taken_in_without_them(dataset: Dataset) ->
     assert entry["since"] == 1
 
 
-def test_fields_that_were_read_before_stay_as_they_are(dataset: Dataset) -> None:
+def test_fields_that_were_written_before_stay_as_they_are(dataset: Dataset) -> None:
     original = dataset.files.keep(MESSAGE)
     with dataset.patch(By.connector("demo")) as patch:
         entries.take_in(
@@ -306,7 +323,7 @@ def test_a_known_message_reported_with_another_original_form_is_refused(dataset:
     assert dataset.snapshot().patch == 1
 
 
-def test_fields_read_under_an_earlier_version_stay_as_they_are(
+def test_fields_written_under_an_earlier_version_stay_as_they_are(
     dataset: Dataset, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     take(dataset)
