@@ -1,5 +1,8 @@
 <script lang="ts">
-	import Facts from '#lib/Facts.svelte';
+	import EntryInThread from '#lib/design/EntryInThread.svelte';
+	import Facts from '#lib/design/Facts.svelte';
+	import Value from '#lib/design/Value.svelte';
+	import Values from '#lib/design/Values.svelte';
 	import { entryFacts, laidOut, threadFacts, understanding } from '#lib/thread.ts';
 	import { count, dayAndTime, list } from '#lib/words.ts';
 	import type { PageProps } from './$types';
@@ -21,12 +24,12 @@
 
 	{#each laidOut(thread) as { entry, open, snippet } (entry.id)}
 		{@const understood = understanding(entry)}
-		<details class="entry" {open}>
-			<summary>
-				<span class="who">{entry.who}</span>
-				<span class="snippet">{snippet}</span>
-				<time class="when" datetime={entry.arrived}>{dayAndTime(entry.arrived, thread.now)}</time>
-			</summary>
+		<EntryInThread
+			who={entry.who}
+			{snippet}
+			when={{ datetime: entry.arrived, text: dayAndTime(entry.arrived, thread.now) }}
+			{open}
+		>
 			<p class="note">To {list(entry.to)}</p>
 			{#if understood.length > 0}
 				<Facts facts={entryFacts(entry)} />
@@ -55,22 +58,16 @@
 			{#if understood.length > 0}
 				<details>
 					<summary>Understanding</summary>
-					<dl class="values">
+					<Values>
 						{#each understood as item, j (j)}
-							<div>
-								{#if item.kind === 'flag'}
-									<dt>{item.name}</dt>
-									<dd>Yes <span class="note">Decided by {item.decidedBy}</span></dd>
-								{:else}
-									<dt>On card</dt>
-									<dd><a href={item.href}>{item.text}</a> <span class="note">Decided by {item.decidedBy}</span></dd>
-								{/if}
-								<dd class="do"><a href="/entries/{entry.id}/understanding">Change</a></dd>
-							</div>
+							<Value name={item.kind === 'flag' ? item.name : 'On card'} change="/entries/{entry.id}/understanding">
+								{#if item.kind === 'flag'}Yes{:else}<a href={item.href}>{item.text}</a>{/if}
+								{#snippet note()}Decided by {item.decidedBy}{/snippet}
+							</Value>
 						{/each}
-					</dl>
+					</Values>
 				</details>
 			{/if}
-		</details>
+		</EntryInThread>
 	{/each}
 </main>
