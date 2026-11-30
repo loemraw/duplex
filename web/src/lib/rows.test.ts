@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntryRow } from './data/index.ts';
-import { facts, groupByDay, opens } from './rows.ts';
+import { asRows, facts, groupByDay, opens } from './rows.ts';
 
 describe('facts', () => {
 	it('lists everything in order', () => {
@@ -26,8 +26,8 @@ describe('facts', () => {
 			{ kind: 'flag', name: 'from a person' },
 			{ kind: 'flag', name: 'needs a reply' },
 			{ kind: 'text', text: 'Starred' },
-			{ kind: 'card', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' },
-			{ kind: 'card', text: 'Bill: Fernhill Energy, due 4 December', href: '/cards/bill' }
+			{ kind: 'link', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' },
+			{ kind: 'link', text: 'Bill: Fernhill Energy, due 4 December', href: '/cards/bill' }
 		]);
 	});
 
@@ -47,6 +47,46 @@ describe('opens', () => {
 	it('leads to the thread, or to the entry that stands alone', () => {
 		expect(opens({ ...row('e1', '2026-11-28T09:00'), threadId: 't-dinner' })).toBe('/threads/t-dinner');
 		expect(opens(row('e11', '2026-11-28T09:00'))).toBe('/entries/e11');
+	});
+});
+
+describe('asRows', () => {
+	it('gives no rows for no rows', () => {
+		expect(asRows([])).toEqual([]);
+	});
+
+	it('draws a row from an unread entry in a thread with a flag', () => {
+		const entry: EntryRow = {
+			...row('e1', '2026-11-28T09:42'),
+			threadId: 't-dinner',
+			who: 'Marta Oliveira',
+			title: 'Re: Dinner on the Saturday?',
+			snippet: 'I can book the table.',
+			unread: true,
+			inThread: 4,
+			flags: [{ id: 'a', name: 'needs a reply' }]
+		};
+		expect(asRows([entry])).toEqual([
+			{
+				id: 'e1',
+				who: 'Marta Oliveira',
+				title: 'Re: Dinner on the Saturday?',
+				href: '/threads/t-dinner',
+				snippet: 'I can book the table.',
+				when: { datetime: '2026-11-28T09:42', text: '9:42am' },
+				unread: true,
+				facts: [
+					{ kind: 'text', text: 'Mail' },
+					{ kind: 'text', text: '4 in thread' },
+					{ kind: 'flag', name: 'needs a reply' }
+				]
+			}
+		]);
+	});
+
+	it('keeps the order of the rows', () => {
+		const rows = [row('c', '2026-11-28T09:00'), row('a', '2026-11-28T08:00'), row('b', '2026-11-27T08:00')];
+		expect(asRows(rows).map((r) => r.id)).toEqual(['c', 'a', 'b']);
 	});
 });
 

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { choices } from '#lib/choices.ts';
-	import EntryRows from '#lib/EntryRows.svelte';
-	import { groupByDay } from '#lib/rows.ts';
+	import Links from '#lib/design/Links.svelte';
+	import Notice from '#lib/design/Notice.svelte';
+	import Rows from '#lib/design/Rows.svelte';
+	import { asRows, groupByDay } from '#lib/rows.ts';
 	import { waitingEntries } from '#lib/words.ts';
 	import type { PageProps } from './$types';
 
@@ -19,20 +21,16 @@
 	<h1>Entries</h1>
 
 	{#each data.status.unreachableModels as model (model.name)}
-		<div class="notice problem">
+		<Notice kind="problem">
 			<p><strong>The model {model.name} cannot be reached.</strong> {waitingEntries(model.waiting)} <a href="/status">Status</a></p>
-		</div>
+		</Notice>
 	{/each}
 
-	<nav aria-label="Show">
-		{#each choices(data.view.flags, data.flag, data.archived) as choice (choice.href)}
-			<a href={choice.href} aria-current={choice.current ? 'true' : undefined}>{choice.name}</a>
-		{/each}
-	</nav>
+	<Links label="Show" links={choices(data.view.flags, data.flag, data.archived)} />
 
 	{#each groups as group (group.day)}
 		<h2 class="group">{group.day}</h2>
-		<EntryRows rows={group.rows} />
+		<Rows rows={asRows(group.rows)} />
 	{/each}
 
 	{#if data.view.rows.length === 0}
