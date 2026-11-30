@@ -1,6 +1,7 @@
 .PHONY: check fix web design
 
-# Everything CI checks. The interface's part needs `npm ci --prefix web` to have been run.
+# Everything CI checks. The interface's part needs `npm ci --prefix web` to have been run,
+# and its browser tests need `npx playwright install chromium` run once in `web`.
 check:
 	uv run ruff check
 	uv run ruff format --check
@@ -9,6 +10,7 @@ check:
 	npm --prefix web run check
 	npm --prefix web run test
 	npm --prefix web run build
+	npm --prefix web run e2e
 
 # Apply the fixes ruff can make on its own.
 fix:
