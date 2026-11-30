@@ -1,5 +1,5 @@
 import type { Organize, Thread, ThreadEntry } from '#lib/data/index.ts';
-import type { Fact } from '#lib/rows.ts';
+import type { Fact } from '#lib/design/Facts.svelte';
 import { capitalised } from '#lib/words.ts';
 
 /** Whether an entry starts open: the newest one does, and so does any that is unread. */
@@ -154,7 +154,7 @@ export function entryFacts(entry: ThreadEntry): Fact[] {
 	return [
 		...entry.flags.map((f): Fact => ({ kind: 'flag', name: f.name })),
 		...entry.cards.map(
-			(c): Fact => ({ kind: 'card', text: `${c.type}: ${c.title}`, href: `/cards/${c.id}` })
+			(c): Fact => ({ kind: 'link', text: `${c.type}: ${c.title}`, href: `/cards/${c.id}` })
 		)
 	];
 }

@@ -245,7 +245,7 @@ describe('entryFacts', () => {
 		expect(entryFacts(newest)).toEqual([
 			{ kind: 'flag', name: 'from a person' },
 			{ kind: 'flag', name: 'needs a reply' },
-			{ kind: 'card', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' }
+			{ kind: 'link', text: 'Trip: Lisbon, 11 to 15 December', href: '/cards/trip' }
 		]);
 	});
 

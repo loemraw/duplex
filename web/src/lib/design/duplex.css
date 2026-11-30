@@ -1,13 +1,19 @@
 /*
   The duplex design language.
 
-  Every view is built from what is defined here and nothing else. Something new is added
-  here, and shown on the specimen page (index.html), before a view uses it.
+  The design language is this folder: this stylesheet, and one Svelte component for each
+  pattern made of several elements. Every view is built from what is defined here and
+  nothing else. Something new is added here, and shown on the specimen page (the address
+  /design), before a view uses it.
 
   The file has three parts:
     1. Foundations: the named values everything else is made of.
     2. Elements: how the things HTML already has are drawn.
     3. Patterns: the arrangements views are assembled from.
+
+  A pattern made of several elements is drawn by the component beside this file. A view
+  uses the component and never writes the pattern's elements itself. A pattern that is one
+  class on one element, such as .note or .gap, is written by the view.
 
   A selector such as [data-show~="hover"] lets the specimen page show a state that
   otherwise needs a pointer or a keyboard. Views never use it.
@@ -82,7 +88,7 @@
 }
 
 html {
-  font-size: calc(var(--base-size) * var(--type-adjust, 1));
+  font-size: var(--base-size);
   /* Whatever takes the keyboard is brought clear of a heading that stays in sight. */
   scroll-padding-top: calc(var(--touch) + var(--space-2));
   -webkit-text-size-adjust: 100%;
@@ -97,6 +103,8 @@ body {
   font-family: var(--font);
   font-size: var(--text-body);
   line-height: var(--leading);
+  /* A word too long for its line, such as an address, breaks so the page never scrolls sideways. */
+  overflow-wrap: break-word;
   color: var(--text);
   background: var(--page);
 }
@@ -419,8 +427,8 @@ label:has(> input:disabled) {
   cursor: not-allowed;
 }
 
-/* One question: its label, a hint, what is wrong with the answer, and the answer. */
-.field {
+/* One question on a form: its label, a hint, what is wrong with the answer, and the answer. */
+.question {
   margin-bottom: var(--space-4);
 }
 
@@ -495,7 +503,7 @@ summary {
   cursor: pointer;
 }
 
-summary:is(:hover, [data-show~="hover"]) {
+summary:hover {
   color: var(--link-hover);
   text-decoration-thickness: 3px;
 }
@@ -534,7 +542,7 @@ details[open] > summary {
   text-decoration: none;
 }
 
-.site-name:is(:hover, [data-show~="hover"]) {
+.site-name:hover {
   color: var(--text);
   text-decoration: underline 3px;
 }
@@ -731,7 +739,7 @@ h1 + .meta {
   z-index: 1;
 }
 
-.rows > li:is(:has(.what a:hover), [data-show~="hover"]) {
+.rows > li:has(.what a:hover) {
   background: var(--surface);
 }
 
@@ -926,7 +934,7 @@ h1 + .meta {
   visibility: hidden;
 }
 
-.entry > summary:is(:hover, [data-show~="hover"]) {
+.entry > summary:hover {
   background: var(--surface);
 }
 
