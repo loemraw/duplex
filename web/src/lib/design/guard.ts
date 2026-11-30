@@ -73,6 +73,11 @@ function written(node: Node | null | undefined): string[] {
 			});
 		case 'ConditionalExpression':
 			return [...written(node.consequent as Node), ...written(node.alternate as Node)];
+		case 'LogicalExpression':
+			// The left of `&&` is a test. Either side of `||` or `??` can be the value.
+			return node.operator === '&&'
+				? written(node.right as Node)
+				: [...written(node.left as Node), ...written(node.right as Node)];
 		case 'BinaryExpression':
 			return node.operator === '+'
 				? [...written(node.left as Node), ...written(node.right as Node)]
